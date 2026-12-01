@@ -49,10 +49,16 @@ it('selects the latest snapshot per session before window filtering', async () =
     },
     '.factory/sessions/a/shared.settings.json',
   )
-  await writeDroid(
+  const older = await writeDroid(
     home,
     droidSettings,
     '.factory/sessions/z/shared.settings.json',
+  )
+  // Both mtimes are fixed: a file written "now" must not outrank the latest one.
+  await utimes(
+    older,
+    new Date('2026-11-17T00:00:00Z'),
+    new Date('2026-11-17T00:00:00Z'),
   )
   await utimes(
     latest,
