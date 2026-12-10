@@ -42,6 +42,8 @@ npx @the-seeker/madefeed@latest
 
 0.11.0은 T3 Code와 Orca를 통해 실행한 기록을 기존 도구의 사용량에 합산해요. 이어서 쓴 Gemini CLI 세션에서 같은 메시지를 두 번 세지 않아요. 기존 기기도 다음 실제 전송에서 지난 30일을 한 번 다시 합산해요(revision 6). 자동 전송은 새 버전을 자동으로 받지 않으므로 `npx @the-seeker/madefeed@latest`를 한 번 실행해 재합산하고 복사본도 갱신해 주세요.
 
+0.12.0부터 Orca, T3 Code, CCS, Claude Code Router, cmux, Agent Orchestrator, Cockpit Tools를 거친 사용량은 확인할 수 있으면 런처 이름으로 표시해요. 다섯 런처(CCS부터 Cockpit Tools까지)의 별도 home도 처음으로 읽어요. 재합산 revision은 6 그대로라 이미 재합산을 마쳤다면 일반 조회 기간만 다시 올려요. 최신 CLI를 한 번 실행해 자동 전송 복사본을 갱신해 주세요.
+
 0.10.0은 Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness를 추가해요. 기록된 제공사가 없으면 모델 이름으로 GLM·DeepSeek·Qwen·Kimi·Muse 등의 제공사를 추정해요. 기존 기기도 지난 30일을 한 번 다시 합산해요(revision 5). 새 도구 중 하나라도 읽지 못하면 revision 4까지만 완료해 나중에 다시 시도할 수 있어요. `npx @the-seeker/madefeed@latest`를 한 번 실행해 재합산하고 자동 전송 복사본도 갱신해 주세요.
 
 ## 자동 전송
@@ -77,7 +79,7 @@ npx @the-seeker/madefeed@latest
 
 Claude Code, Codex, OpenCode, Gemini CLI, Pi, oh-my-pi, OmO, Antigravity, Hermes, Grok Build, Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness의 로컬 사용 기록을 읽기 전용으로 읽어요. Antigravity는 CLI와 IDE의 대화 기록 데이터베이스(`.db`)를 읽고, 암호화된 `.pb` 파일은 읽지 않아요. Antigravity 안에서 쓴 Gemini 모델 사용량은 Antigravity로 세요. CLI 형식은 공개되지 않아 바뀌면 읽을 수 없는 값을 추측해 세지 않아요. Hermes는 `~/.hermes/state.db`와 프로필의 `state.db`에서 모델별 토큰 기록을 읽어요. 여러 날에 걸친 세션은 같은 폴더의 `logs/agent.log` 호출 기록으로 날짜를 나눠요. 호출 기록이 없으면 처음 쓴 날짜로 세고, 기록이 일부만 남아 날짜를 알 수 없는 사용량은 세지 않아요. Grok Build는 `~/.grok/sessions` 아래 `updates.jsonl`을 읽으며, `GROK_HOME`으로 루트를 바꿀 수 있어요. Cursor는 아직 지원하지 않아요.
 
-T3 Code와 Orca가 이 컴퓨터에 남긴 기록도 읽고, 새 도구를 추가하는 대신 Codex, Claude Code, OpenCode, Antigravity의 사용량에 합산해요. T3 Code에 표시되는 Gemini는 Antigravity로 세요. 데이터 위치를 옮겼다면 Orca는 `ORCA_USER_DATA_PATH`, T3 Code는 `T3CODE_HOME`으로 지정해요. SSH로 접속한 원격 서버, WSL, 샌드박스 VM(예: OrcaBot)에서 실행한 에이전트의 사용량을 세려면 그 환경에서 CLI를 실행해야 해요. T3 Code의 Cursor(Grok Build SDK)·fx·Kiro·Muse 드라이버, 전용 리더가 없는 범용 ACP 에이전트, `~/.orca`에 세션을 저장하는 별도의 코딩 에이전트는 집계하지 않아요.
+같은 기록은 한 번만 세요. 런처를 판별할 수 없으면 기본 도구로 표시해요. T3 Code의 Gemini(Antigravity) 사용량은 T3 프로필이나 턴 기록으로 확인해요. Orca에서 실행한 Gemini CLI와 Pi는 기본 도구로 남아요. 런처 데이터 위치는 `ORCA_USER_DATA_PATH`, `T3CODE_HOME`, `CCS_DIR`, `CCS_HOME`, `AO_DATA_DIR`, `COCKPIT_TOOLS_DATA_DIR`로 지정할 수 있으며, 설치할 때 설정하면 예약 작업에도 전달해요. SSH로 접속한 원격 서버, WSL, 샌드박스 VM(예: OrcaBot)에서 실행한 에이전트의 사용량을 세려면 그 환경에서 CLI를 실행해야 해요. T3 Code의 Cursor(Grok Build SDK)·fx·Kiro·Muse 드라이버, 전용 리더가 없는 범용 ACP 에이전트, `~/.orca`에 세션을 저장하는 별도의 코딩 에이전트는 집계하지 않아요.
 
 Droid와 Goose는 세션 전체를 한 날짜로 세요. Goose는 캐시 구분을 알 수 없어 입력·출력만 보내요. Copilot CLI는 `session-state`의 사용량과 종료 기록만 읽고 OTel은 중복 집계 방지를 위해 읽지 않아요. 따라서 일부 사용량은 빠질 수 있어요.
 
