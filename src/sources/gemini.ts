@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises'
+import { lstat, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   files,
@@ -13,6 +13,7 @@ import { kstDateOf } from '../kst'
 import { inferProvider } from './vendor'
 
 type Event = {
+  readonly id?: string
   readonly ms: number
   readonly model: string
   readonly tokens: number
@@ -80,7 +81,9 @@ function event(raw: unknown, context: Context): Event | undefined {
       : input
   const sum = Math.max(net + output + cached + thoughts + tool, total ?? 0)
   if (sum === 0) return undefined
+  const id = context.stats ? undefined : text(data['id'])
   return {
+    ...(id ? { id } : {}),
     model,
     tokens: sum,
     ...(input + output + cached + thoughts + tool > 0
@@ -122,8 +125,8 @@ function jsonEvents(value: unknown, mtime: number): Event[] {
       ms: time(data['startTime'], time(data['lastUpdated'], mtime)),
       stats: false,
     }
-    return data['messages'].flatMap((value) => {
-      const message = record(value)
+    return data['messages'].flatMap((rawMessage) => {
+      const message = record(rawMessage)
       const parsed =
         message['type'] === 'gemini' ? event(message, context) : undefined
       return parsed ? [parsed] : []
@@ -151,7 +154,7 @@ async function jsonlEvents(path: string, mtime: number): Promise<Event[]> {
     if (data['type'] === 'gemini') {
       const parsed = event(data, context)
       if (!parsed) continue
-      const id = text(data['id'])
+      const { id } = parsed
       const previous = id ? ids.get(id) : undefined
       if (previous !== undefined) events[previous] = parsed
       else {
@@ -167,6 +170,24 @@ async function jsonlEvents(path: string, mtime: number): Promise<Event[]> {
       )
   }
   return events
+}
+
+async function twinIds(path: string, sinceMs: number): Promise<Set<string>> {
+  const ids = new Set<string>()
+  try {
+    const sibling = `${path}l`
+    // Match files(), which does not traverse symlink entries.
+    const info = await lstat(sibling)
+    if (info.isFile() && info.mtimeMs >= sinceMs) {
+      for (const { id, ms } of await jsonlEvents(sibling, info.mtimeMs)) {
+        if (id && ms >= sinceMs) ids.add(id)
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof Error)) throw error
+    // An unreadable or missing twin contributes no IDs.
+  }
+  return ids
 }
 
 export async function readGemini(
@@ -186,11 +207,17 @@ export async function readGemini(
         try {
           const mtime = (await stat(path)).mtimeMs
           if (mtime < options.sinceMs) continue
-          const events = path.endsWith('.jsonl')
+          const isJsonl = path.endsWith('.jsonl')
+          const events = isJsonl
             ? await jsonlEvents(path, mtime)
             : jsonEvents(parseJson(await readFile(path, 'utf8')), mtime)
-          for (const event of events) {
-            const { ms, model: rawModel, ...usage } = event
+          const twin =
+            !isJsonl && events.some(({ id }) => id)
+              ? await twinIds(path, options.sinceMs)
+              : undefined
+          for (const parsed of events) {
+            const { ms, model: rawModel, id, ...usage } = parsed
+            if (id && twin?.has(id)) continue
             const model = modelName(rawModel)
             if (ms >= options.sinceMs)
               rows.push({

@@ -171,6 +171,69 @@ it('replaces direct JSONL ids before window filtering and retains model hints an
   ])
 })
 
+const twinTime = new Date(sinceMs + 1000)
+const twinMessage = (total: number, id?: string) => ({
+  type: 'gemini',
+  model: 'gemini-test',
+  timestamp: twinTime.toISOString(),
+  tokens: { total },
+  ...(id ? { id } : {}),
+})
+
+it('counts a resumed session once when session-X.json and session-X.jsonl share message ids', async () => {
+  // Given
+  const options = await fixture()
+  const path = join(options.root, 'session-x.json')
+  await writeFile(
+    path,
+    JSON.stringify({ messages: [twinMessage(10, 'a'), twinMessage(20, 'b')] }),
+  )
+  await writeFile(
+    `${path}l`,
+    [twinMessage(10, 'a'), twinMessage(5, 'c')]
+      .map((message) => JSON.stringify(message))
+      .join('\n'),
+  )
+  await utimes(path, twinTime, twinTime)
+  await utimes(`${path}l`, twinTime, twinTime)
+  // When
+  const result = await readGemini(options)
+  // Then
+  expect(aggregate(result.rows).map((row) => row.tokens)).toEqual([35])
+  expect(result.rows.every((row) => !Object.hasOwn(row, 'id'))).toBe(true)
+})
+
+it('keeps id-less and unshared messages from a .json twin additive', async () => {
+  // Given
+  const options = await fixture()
+  const path = join(options.root, 'session-x.json')
+  await writeFile(
+    path,
+    JSON.stringify({ messages: [twinMessage(8), twinMessage(4, 'only-json')] }),
+  )
+  await writeFile(`${path}l`, JSON.stringify(twinMessage(10, 'a')))
+  await utimes(path, twinTime, twinTime)
+  await utimes(`${path}l`, twinTime, twinTime)
+  // When
+  const result = await readGemini(options)
+  // Then
+  expect(aggregate(result.rows).map((row) => row.tokens)).toEqual([22])
+})
+
+it('keeps the .json messages when its .jsonl twin is older than the window', async () => {
+  // Given
+  const options = await fixture()
+  const path = join(options.root, 'session-x.json')
+  await writeFile(path, JSON.stringify({ messages: [twinMessage(10, 'a')] }))
+  await writeFile(`${path}l`, JSON.stringify(twinMessage(10, 'a')))
+  await utimes(path, twinTime, twinTime)
+  await utimes(`${path}l`, new Date(0), new Date(0))
+  // When
+  const result = await readGemini(options)
+  // Then
+  expect(aggregate(result.rows).map((row) => row.tokens)).toEqual([10])
+})
+
 it('reads stats per model and nested flat stats with the max rule', async () => {
   // Given
   const options = await fixture()
