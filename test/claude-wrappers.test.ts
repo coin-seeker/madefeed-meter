@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { aggregate } from '../src/aggregate'
@@ -106,5 +106,23 @@ it('counts a message kept in ~/.claude and in an Orca profile once', async () =>
   // When
   const result = await readClaude(options)
   // Then
+  expect(aggregate(result.rows).map((row) => row.tokens)).toEqual([15])
+})
+
+it('reads a profile whose projects folder is a link to ~/.claude', async () => {
+  // Given: the layout Orca leaves once it shares a profile's history.
+  const options = await fixture()
+  await transcript(join(options.home, '.claude/projects/x/a.jsonl'), [
+    { id: 'm1', input: 10, output: 5 },
+  ])
+  await mkdir(orca(options.home), { recursive: true })
+  await symlink(
+    join(options.home, '.claude/projects'),
+    join(orca(options.home), 'projects'),
+  )
+  // When
+  const result = await readClaude(options)
+  // Then
+  expect(result.supported).toBe(true)
   expect(aggregate(result.rows).map((row) => row.tokens)).toEqual([15])
 })

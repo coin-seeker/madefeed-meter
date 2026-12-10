@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
   count,
@@ -35,8 +36,13 @@ export async function readClaude(
         .map((dir) => join(dir, 'projects')),
     ])
       roots.set(resolve(root), root)
+    const read = new Set<string>()
     for (const root of roots.values()) {
       if (!(await directory(root))) continue
+      // Orca links a profile's projects to the default home: read that tree once.
+      const canonical = await realpath(root)
+      if (read.has(canonical)) continue
+      read.add(canonical)
       for await (const path of files(root)) {
         if (
           !path.endsWith('.jsonl') ||
