@@ -3,12 +3,10 @@ import { join, resolve } from 'node:path'
 import { directory } from '../aggregate'
 import type { SourceOptions } from '../aggregate'
 
+// Any file-system refusal (missing, not a directory, no permission, a link
+// loop) leaves that Orca directory out: it must not fail the agent's own home.
 function unavailable(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-  )
+  return error instanceof Error && 'code' in error
 }
 
 async function isDirectory(path: string): Promise<boolean> {

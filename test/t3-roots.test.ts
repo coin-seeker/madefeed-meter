@@ -77,22 +77,46 @@ it('reads codex and claude homes from providerInstances and legacy providers', a
       a: {
         driver: 'codex',
         config: { homePath: '~/codex-a' },
-        environment: [{ name: 'CODEX_HOME', value: '/abs/codex-b' }],
+        environment: [{ name: 'CODEX_HOME', value: join(home, 'codex-b') }],
       },
       c: {
         driver: 'claudeAgent',
-        environment: [{ name: 'CLAUDE_CONFIG_DIR', value: '/abs/claude-c' }],
+        environment: [
+          { name: 'CLAUDE_CONFIG_DIR', value: join(home, 'claude-c') },
+        ],
       },
     },
-    providers: { claudeAgent: { homePath: '/abs/claude-d' } },
+    providers: { claudeAgent: { homePath: join(home, 'claude-d') } },
   })
+  for (const name of ['codex-a', 'codex-b', 'claude-c', 'claude-d'])
+    await mkdir(join(home, name))
   // When
   const roots = await t3Homes({ home, sinceMs: 0, env: {} })
   // Then
   expect(roots).toEqual({
-    codex: [join(home, 'codex-a'), '/abs/codex-b'],
-    claude: ['/abs/claude-c', '/abs/claude-d'],
+    codex: [join(home, 'codex-a'), join(home, 'codex-b')],
+    claude: [join(home, 'claude-c'), join(home, 'claude-d')],
   })
+})
+
+it('leaves out homes that are not directories and settings it cannot read', async () => {
+  // Given: one home is a file, one is gone, and dev/settings.json is a folder.
+  const home = await tempHome()
+  const state = await t3Home(home)
+  await writeFile(join(home, 'a-file'), '')
+  await mkdir(join(home, 'real'))
+  await t3Settings(state, {
+    providerInstances: {
+      file: { driver: 'codex', config: { homePath: join(home, 'a-file') } },
+      gone: { driver: 'codex', config: { homePath: join(home, 'gone') } },
+      real: { driver: 'codex', config: { homePath: join(home, 'real') } },
+    },
+  })
+  await mkdir(join(home, '.t3/dev/settings.json'), { recursive: true })
+  // When
+  const roots = await t3Homes({ home, sinceMs: 0, env: {} })
+  // Then
+  expect(roots).toEqual({ codex: [join(home, 'real')], claude: [] })
 })
 
 it('ignores secret references, relative paths, shadow homes and invalid JSON', async () => {

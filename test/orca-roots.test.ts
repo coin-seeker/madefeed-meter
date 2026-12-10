@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -129,4 +129,23 @@ it('returns empty lists for a HOME without Orca', async () => {
 
   // Then
   expect(paths).toEqual([[], [], [], []])
+})
+
+it('skips an Orca folder it may not read instead of failing', async () => {
+  // Given: the accounts folder is closed to this user, the runtime home is not.
+  const home = await fixture()
+  const userData = join(home, 'Library/Application Support/orca')
+  const runtime = join(userData, 'codex-runtime-home/home')
+  const accounts = join(userData, 'codex-accounts')
+  await mkdir(runtime, { recursive: true })
+  await mkdir(join(accounts, 'a1/home'), { recursive: true })
+  await chmod(accounts, 0o000)
+  try {
+    // When
+    const homes = await orcaCodexHomes({ home, sinceMs: 0, env: {} })
+    // Then
+    expect(homes).toEqual([runtime])
+  } finally {
+    await chmod(accounts, 0o700)
+  }
 })

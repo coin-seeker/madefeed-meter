@@ -55,26 +55,24 @@ async function walMtime(path: string): Promise<number> {
   }
 }
 
+/** Day totals under the model name that is uploaded, so the cap sees what a row will hold. */
 function merged(totals: readonly AgyTotal[]): AgyTotal[] {
   const daily = new Map<string, AgyTotal>()
   for (const total of totals) {
-    const key = JSON.stringify([total[0], total[1]])
+    // Model ids have no slash here; a path-like string is not a model name.
+    const model = total[1].includes('/') ? 'unknown' : modelName(total[1])
+    const key = JSON.stringify([total[0], model])
     const prior = daily.get(key)
-    daily.set(
-      key,
-      prior
-        ? [
-            total[0],
-            total[1],
-            prior[2] + total[2],
-            prior[3] + total[3],
-            prior[4] + total[4],
-            prior[5] + total[5],
-            prior[6] + total[6],
-            prior[7] + total[7],
-          ]
-        : total,
-    )
+    daily.set(key, [
+      total[0],
+      model,
+      (prior?.[2] ?? 0) + total[2],
+      (prior?.[3] ?? 0) + total[3],
+      (prior?.[4] ?? 0) + total[4],
+      (prior?.[5] ?? 0) + total[5],
+      (prior?.[6] ?? 0) + total[6],
+      (prior?.[7] ?? 0) + total[7],
+    ])
   }
   return [...daily.values()]
 }
@@ -151,11 +149,8 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
         ]) => ({
           date,
           tool: 'agy',
-          // Model ids have no slash here; a path-like string is not a model name.
-          model: model.includes('/') ? 'unknown' : modelName(model),
-          provider: model.includes('/')
-            ? 'unknown'
-            : inferProvider(modelName(model)),
+          model,
+          provider: model === 'unknown' ? 'unknown' : inferProvider(model),
           tokens,
           input,
           output,

@@ -14,12 +14,10 @@ function expandHome(path: string, home: string): string {
   return path.startsWith('~/') ? join(home, path.slice(2)) : path
 }
 
+// Any file-system refusal (missing, not a directory, no permission, a link
+// loop) leaves that T3 Code path out: it must not fail the agent's own home.
 function missingPath(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    'code' in error &&
-    (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-  )
+  return error instanceof Error && 'code' in error
 }
 
 async function existingDirs(paths: readonly string[]): Promise<string[]> {
@@ -106,5 +104,8 @@ export async function t3Homes(options: SourceOptions): Promise<T3Homes> {
       if (!missingPath(error)) throw error
     }
   }
-  return { codex: [...codex], claude: [...claude] }
+  return {
+    codex: await existingDirs([...codex]),
+    claude: await existingDirs([...claude]),
+  }
 }

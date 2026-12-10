@@ -162,3 +162,21 @@ it('ignores the T3 Code records under an explicit Antigravity root', async () =>
   // Then
   expect(result).toEqual({ supported: true, rows: [] })
 })
+
+it('checks the daily cap on the uploaded model name, not the recorded one', async () => {
+  // Given: two path-like names that both upload as unknown and only together pass the cap.
+  const f = await setup()
+  const half = { inputTokens: MAX_ROW_TOKENS / 2 + 1, outputTokens: 0 }
+  t3Ledger(
+    f.ledger,
+    [thread],
+    [
+      { ...turn, id: 'a', model: 'google/a', usage: half },
+      { ...turn, id: 'b', model: 'google/b', usage: half },
+    ],
+  )
+  // When
+  const result = await readAgy(f.options)
+  // Then
+  expect(result).toEqual({ supported: false, rows: [], reason: failure })
+})
