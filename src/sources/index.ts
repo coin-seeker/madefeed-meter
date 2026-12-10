@@ -75,32 +75,41 @@ export async function readSources(options: SourceOptions) {
     raw.flatMap(({ rows }) => rows.map(({ tool }) => tool)),
   )
   for (const tool of WRAPPER_TOOLS) if (emitted.has(tool)) present.add(tool)
-  const { results, partialAgyDates } = withholdIncompleteAttribution(
-    raw.map((result, index) => {
-      const read = sourceReaders[index]
-      const base =
-        read === readClaude
-          ? 'claude-code'
-          : read === readCodex
-            ? 'codex'
-            : read === readOpenCode
-              ? 'opencode'
-              : read === readAgy
-                ? 'agy'
-                : undefined
-      return {
-        base,
-        result: base
-          ? { ...result, rows: withSiblingZeros(base, result.rows, present) }
-          : result,
-      }
-    }),
-  )
+  const { results, partialAgyDates, withheldRows } =
+    withholdIncompleteAttribution(
+      raw.map((result, index) => {
+        const read = sourceReaders[index]
+        const base =
+          read === readClaude
+            ? 'claude-code'
+            : read === readCodex
+              ? 'codex'
+              : read === readOpenCode
+                ? 'opencode'
+                : read === readAgy
+                  ? 'agy'
+                  : undefined
+        return {
+          base,
+          result: base
+            ? { ...result, rows: withSiblingZeros(base, result.rows, present) }
+            : result,
+        }
+      }),
+    )
   const codex = results[sourceReaders.indexOf(readCodex)]?.supported === true
   const agy = results[sourceReaders.indexOf(readAgy)]?.supported === true
   const hermes = results[sourceReaders.indexOf(readHermes)]?.supported === true
   const newSourcesOk = newSourceReaders.every(
     (read) => results[sourceReaders.indexOf(read)]?.supported === true,
   )
-  return { results, codex, agy, hermes, newSourcesOk, partialAgyDates }
+  return {
+    results,
+    codex,
+    agy,
+    hermes,
+    newSourcesOk,
+    partialAgyDates,
+    withheldRows,
+  }
 }

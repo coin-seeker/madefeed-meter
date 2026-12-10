@@ -31,6 +31,7 @@ function partition(rows: readonly UsageRow[]) {
 type UploadRun = {
   readonly deviceName: string
   readonly rows: readonly UsageRow[]
+  readonly withheldRows: readonly UsageRow[]
   readonly machineId: string | undefined
   readonly backfillRevision: number | undefined
 }
@@ -43,7 +44,7 @@ export async function uploadRun(
   readonly result: UploadResult
   readonly backfillDone: boolean
 }> {
-  const { deviceName, rows, machineId, backfillRevision } = input
+  const { deviceName, rows, withheldRows, machineId, backfillRevision } = input
   const send = (batch: readonly UsageRow[], revision?: number) =>
     uploadUsage(api, token, {
       ...payload(deviceName, batch),
@@ -57,15 +58,18 @@ export async function uploadRun(
     return { result, backfillDone: false }
   }
   const { attributed, other } = partition(rows)
-  if (attributed.length === 0) {
+  if (attributed.length === 0 && withheldRows.length === 0) {
     const { attributedFrom: _, ...result } = await send(rows, backfillRevision)
     return { result, backfillDone: true }
   }
   const { attributedFrom, ...normal } = await send(attributed)
   if (!attributedFrom) return { result: normal, backfillDone: false }
   const earlier = attributed.filter((row) => row.date < attributedFrom)
+  const earlierWithheld = withheldRows.filter(
+    (row) => row.date < attributedFrom,
+  )
   const { attributedFrom: _, ...history } = await send(
-    [...other, ...foldWrappers(earlier)],
+    [...other, ...foldWrappers([...earlier, ...earlierWithheld])],
     backfillRevision,
   )
   return {

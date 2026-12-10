@@ -221,6 +221,7 @@ export async function runCli(
       {
         deviceName,
         rows: readerRows,
+        withheldRows: collected.withheldRows.filter((row) => row.date <= today),
         backfillRevision: backfill ? revision : undefined,
         machineId: machine,
       },

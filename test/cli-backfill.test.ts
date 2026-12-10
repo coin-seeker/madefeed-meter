@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { runCli } from '../src/cli'
@@ -14,7 +14,76 @@ import {
   jsonl,
   orcaRegistryPath,
   registry,
+  rollout,
 } from './wrapper-tools-fixtures'
+
+it.each([
+  { date: '2026-11-15', expected: 100 },
+  { date: '2026-11-16', expected: null },
+])(
+  'recovers withheld Codex usage only before approval (usage date $date)',
+  async ({ date, expected }) => {
+    // Given
+    const { runtime, home, output } = await cliFixture()
+    const openCodeRoot = join(home, '.local/share/opencode')
+    await mkdir(openCodeRoot, { recursive: true })
+    await writeFile(join(openCodeRoot, 'opencode.db'), 'not sqlite')
+    const sessions = join(home, '.codex/sessions')
+    const ms = Date.parse(`${date}T00:00:00Z`)
+    await jsonl(
+      join(sessions, 'rollout-orca.jsonl'),
+      rollout('orca', ms, 40, 'orca_desktop'),
+    )
+    await jsonl(join(sessions, 'rollout-plain.jsonl'), rollout('plain', ms, 60))
+    const bodies: { rows: UsageRow[]; backfill?: true }[] = []
+
+    // When
+    await runCli(['login', '--url', config.url, '--no-auto', '--json'], {
+      ...runtime,
+      fetch: async (input, init) => {
+        if (!String(input).endsWith('/usage')) return runtime.fetch(input, init)
+        const body: (typeof bodies)[number] = JSON.parse(String(init?.body))
+        bodies.push(body)
+        return Response.json({
+          accepted: body.rows.length,
+          ignored: 0,
+          attributedFrom: '2026-11-16',
+          weekTokens: 0,
+          votesGranted: 0,
+        })
+      },
+    })
+
+    // Then
+    expect(
+      bodies
+        .find((body) => body.backfill)
+        ?.rows.filter((row) => row.tool === 'codex'),
+    ).toEqual(
+      expected === null
+        ? []
+        : [
+            {
+              date,
+              tool: 'codex',
+              model: 'gpt-test',
+              provider: 'openai',
+              tokens: expected,
+            },
+          ],
+    )
+    expect(bodies.map(({ backfill }) => backfill)).toEqual([undefined, true])
+    expect(bodies[0]?.rows).toEqual([])
+    expect(
+      bodies.flatMap(({ rows }) => rows).some(({ tool }) => tool === 'orca'),
+    ).toBe(false)
+    expect((await readConfig(home))?.backfillRevision).toBe(BACKFILL_REVISION)
+    expect(JSON.parse(output.join(''))).toMatchObject({
+      accepted: expected === null ? 2 : 3,
+      ignored: 0,
+    })
+  },
+)
 
 it.each(['2026-11-16', undefined, '2026-11-31'])(
   'keeps provider groups intact in launcher history with attributedFrom=%s',

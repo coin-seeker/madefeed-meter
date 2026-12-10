@@ -95,6 +95,7 @@ export function withholdIncompleteAttribution(
     if (base && !result.supported)
       for (const wrapper of WRAPPERS_OF[base]) tainted.add(wrapper)
   const partialAgyDates = new Set<string>()
+  const withheldRows: UsageRow[] = []
   const results = sources.map(({ base, result }) => {
     if (!base || !result.supported || !tainted.size) return result
     const group = (row: UsageRow) =>
@@ -109,12 +110,13 @@ export function withholdIncompleteAttribution(
     return {
       ...result,
       rows: result.rows.filter((row) => {
-        if (tainted.has(row.tool)) return false
-        if (row.tool !== base || !withheld.has(group(row))) return true
-        if (base === 'agy') partialAgyDates.add(row.date)
+        const affectedBase = row.tool === base && withheld.has(group(row))
+        if (!affectedBase && !tainted.has(row.tool)) return true
+        if (affectedBase && base === 'agy') partialAgyDates.add(row.date)
+        withheldRows.push(row)
         return false
       }),
     }
   })
-  return { results, partialAgyDates }
+  return { results, partialAgyDates, withheldRows }
 }
