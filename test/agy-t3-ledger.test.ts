@@ -34,7 +34,8 @@ const turn = {
 }
 const ledgerRow = {
   date: '2026-11-15',
-  tool: 'agy',
+  tool: 't3code',
+  base: 'agy',
   model: 'gemini-4-neon',
   provider: 'google',
   tokens: 1500,
@@ -80,9 +81,9 @@ it('leaves a conversation to its own database when that holds usage', async () =
   // When
   const result = await readAgy(f.options)
   // Then
-  expect(result.rows.map((row) => [row.model, row.tokens])).toEqual([
-    ['gemini-3.5-flash', 1037],
-    ['gemini-4-neon', 1500],
+  expect(result.rows.map((row) => [row.tool, row.model, row.tokens])).toEqual([
+    ['t3code', 'gemini-3.5-flash', 1037],
+    ['t3code', 'gemini-4-neon', 1500],
   ])
 })
 
@@ -96,13 +97,18 @@ it('adds T3 Code turns to the same day and model as native usage', async () => {
   // Then
   expect(result.rows).toEqual([
     {
-      ...ledgerRow,
+      date: ledgerRow.date,
       model: 'gemini-3.5-flash',
-      tokens: 2537,
-      input: 2000,
-      output: 337,
+      tool: 'agy',
+      provider: 'google',
+      tokens: 1037,
+      input: 1000,
+      output: 37,
+      cacheRead: 0,
+      cacheWrite: 0,
       reasoning: 30,
     },
+    { ...ledgerRow, model: 'gemini-3.5-flash' },
   ])
 })
 

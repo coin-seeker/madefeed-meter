@@ -162,13 +162,14 @@ export async function uploadUsage(
     readonly backfillRevision?: number
     readonly machineId?: string
   },
-): Promise<UploadResult> {
+): Promise<UploadResult & { readonly attributedFrom?: string }> {
   let accepted = 0
   let weekTokens = 0
   let votesGranted = 0
   let ignored = 0
   let backfill: UploadResult['backfill'] = null
   let bankVotes: number | undefined
+  const boundaries = new Set<string | undefined>()
   const safe = payload(body.deviceName, body.rows)
   for (const rows of uploadChunks(safe.rows)) {
     const completeTools = COMPLETE_TOOLS.filter((tool) =>
@@ -196,6 +197,15 @@ export async function uploadUsage(
     if (status === 401 && record(data['error'])['code'] === 'unauthorized')
       throw new DisconnectedError(apiFailure(status))
     if (status !== 200) throw new ApiError(status)
+    const boundary = data['attributedFrom']
+    boundaries.add(
+      typeof boundary === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(boundary) &&
+        Number.isFinite(Date.parse(boundary)) &&
+        new Date(boundary).toISOString().slice(0, 10) === boundary
+        ? boundary
+        : undefined,
+    )
     accepted += responseNumber(data['accepted'])
     weekTokens = responseNumber(data['weekTokens'])
     votesGranted += responseNumber(data['votesGranted'])
@@ -218,7 +228,10 @@ export async function uploadUsage(
         throw new MeterError('사용량 저장 응답이 올바르지 않아요.')
     }
   }
+  const attributedFrom =
+    boundaries.size === 1 ? boundaries.values().next().value : undefined
   return {
+    ...(attributedFrom ? { attributedFrom } : {}),
     accepted,
     ignored,
     backfill,

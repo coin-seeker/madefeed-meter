@@ -1,8 +1,12 @@
+import type { WrapperTool } from '../tools'
+
 export type DatabaseInput = {
   readonly path: string
   readonly sinceMs: number
   readonly legacyIds: readonly string[]
   readonly excludedIds: readonly string[]
+  readonly sessions: readonly (readonly [string, WrapperTool])[]
+  readonly owner: WrapperTool | null
 }
 type Total = [
   string,
@@ -15,6 +19,7 @@ type Total = [
   number,
   number,
   boolean,
+  WrapperTool | undefined,
 ]
 export type DatabaseResult =
   | {
@@ -52,6 +57,7 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
       const ids = new Set<string>()
       const excluded = new Set(input.excludedIds)
       const totals = new Map<string, Total>()
+      const sessions = new Map(input.sessions)
       const numeric = (path: string) =>
         `CASE WHEN json_type(m.data,'${path}') IN ('integer','real') THEN json_extract(m.data,'${path}') ELSE 0 END`
       const projection = (
@@ -91,7 +97,12 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
         const date = new Date(ms + 32_400_000).toISOString().slice(0, 10)
         const provider =
           typeof row['provider'] === 'string' ? row['provider'] : null
-        const key = JSON.stringify([date, model, provider])
+        const session = row['session_id']
+        const tool =
+          (typeof session === 'string' ? sessions.get(session) : undefined) ??
+          input.owner ??
+          undefined
+        const key = JSON.stringify([date, model, provider, tool])
         const previous = totals.get(key)
         totals.set(key, [
           date,
@@ -106,15 +117,20 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
           (previous?.[7] ?? 0) + number(row['cache_write']),
           (previous?.[8] ?? 0) + number(row['reasoning']),
           (previous?.[9] ?? false) || parts > 0,
+          tool,
         ])
         if (typeof id === 'string') ids.add(id)
       }
       const since = input.sinceMs - 86_400_000
       const hasMessage = exists('message')
       const hasV2 = exists('session_message')
-      const hasId = hasMessage && columns('message').has('id')
+      const messageColumns = hasMessage ? columns('message') : new Set()
+      const hasId = messageColumns.has('id')
       if (hasMessage) {
-        const fields = `${hasId ? 'm.id' : 'NULL AS id'}, ${projection("json_extract(m.data,'$.modelID')", "json_extract(m.data,'$.providerID')")}`
+        const sessionField = messageColumns.has('session_id')
+          ? 'm.session_id,'
+          : ''
+        const fields = `${hasId ? 'm.id' : 'NULL AS id'}, ${sessionField} ${projection("json_extract(m.data,'$.modelID')", "json_extract(m.data,'$.providerID')")}`
         let statement
         try {
           statement = db.prepare(

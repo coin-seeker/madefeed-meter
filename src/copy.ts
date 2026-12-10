@@ -127,5 +127,5 @@ export function helpText(version: string): string {
 계정을 바꾸려면 이전 계정에서 먼저 logout을 실행해 주세요.
 login --json은 loggedIn과 전송 결과를 담은 JSON 객체 하나를 출력해요.
 읽는 도구: Claude Code, Codex, OpenCode, Gemini CLI, Pi, oh-my-pi, OmO, Antigravity, Hermes, Grok Build, Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness (Cursor는 아직 지원하지 않아요)
-T3 Code·Orca로 실행한 사용량도 읽어요.`
+Orca·T3 Code·CCS·Claude Code Router·cmux·Agent Orchestrator·Cockpit Tools로 실행한 사용량은 확인할 수 있으면 런처 이름으로 표시해요.`
 }

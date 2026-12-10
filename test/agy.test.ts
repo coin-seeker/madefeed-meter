@@ -304,9 +304,10 @@ it('reports the stems of databases that hold usage regardless of the window', as
   // When
   const result = databaseWorker(
     {
-      paths: ['conv-a.db', 'conv-b.db', 'conv-c.db'].map((name) =>
-        join(options.root, name),
-      ),
+      paths: ['conv-a.db', 'conv-b.db', 'conv-c.db'].map((name) => ({
+        path: join(options.root, name),
+        t3Profile: false,
+      })),
       sinceMs,
     },
     antigravityProto(),
@@ -315,7 +316,9 @@ it('reports the stems of databases that hold usage regardless of the window', as
   )
   // Then
   expect(result).toEqual({
-    totals: [['2026-11-15', 'gemini-3.5-flash', 1037, 1000, 37, 0, 0, 30]],
+    totals: [
+      ['2026-11-15', 'gemini-3.5-flash', 1037, 1000, 37, 0, 0, 30, false],
+    ],
     stems: ['conv-a', 'conv-b'],
   })
 })

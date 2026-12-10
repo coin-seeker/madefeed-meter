@@ -21,6 +21,10 @@ import { readZcode } from './zcode'
 import { readOpenClaw } from './openclaw'
 import { readCopilot } from './copilot'
 import { readDsh } from './dsh'
+import { withSiblingZeros } from './attribution'
+import { presentWrappers } from './wrapper-roots'
+import { wrapperSessions } from './wrapper-sessions'
+import { WRAPPER_TOOLS } from '../tools'
 
 const newSourceReaders = [
   readAmp,
@@ -52,7 +56,41 @@ export const sourceReaders = [
 ] as const
 
 export async function readSources(options: SourceOptions) {
-  const results = await Promise.all(sourceReaders.map((read) => read(options)))
+  const registries = wrapperSessions(options)
+  const [raw, present] = await Promise.all([
+    Promise.all(
+      sourceReaders.map((read) =>
+        read === readClaude
+          ? readClaude(options, registries)
+          : read === readCodex
+            ? readCodex(options, registries)
+            : read === readOpenCode
+              ? readOpenCode(options, registries)
+              : read(options),
+      ),
+    ),
+    presentWrappers(options),
+  ])
+  const emitted = new Set(
+    raw.flatMap(({ rows }) => rows.map(({ tool }) => tool)),
+  )
+  for (const tool of WRAPPER_TOOLS) if (emitted.has(tool)) present.add(tool)
+  const results = raw.map((result, index) => {
+    const read = sourceReaders[index]
+    const base =
+      read === readClaude
+        ? 'claude-code'
+        : read === readCodex
+          ? 'codex'
+          : read === readOpenCode
+            ? 'opencode'
+            : read === readAgy
+              ? 'agy'
+              : undefined
+    return base
+      ? { ...result, rows: withSiblingZeros(base, result.rows, present) }
+      : result
+  })
   const codex = results[sourceReaders.indexOf(readCodex)]?.supported === true
   const agy = results[sourceReaders.indexOf(readAgy)]?.supported === true
   const hermes = results[sourceReaders.indexOf(readHermes)]?.supported === true

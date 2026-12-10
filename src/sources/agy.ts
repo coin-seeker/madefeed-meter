@@ -14,7 +14,8 @@ import type { DatabaseInput, DatabaseResult } from './agy-db'
 import { antigravityProto } from './agy-proto'
 import { antigravityModels } from './agy-model'
 import { antigravityMerge } from './agy-merge'
-import type { AgyTotal } from './agy-merge'
+import type { AttributedAgyTotal } from './agy-merge'
+import { attribute } from './attribution'
 import { readT3Ledger } from './t3-ledger'
 import { t3AntigravityRoots } from './t3-roots'
 import { inferProvider } from './vendor'
@@ -56,12 +57,17 @@ async function walMtime(path: string): Promise<number> {
 }
 
 /** Day totals under the model name that is uploaded, so the cap sees what a row will hold. */
-function merged(totals: readonly AgyTotal[]): AgyTotal[] {
-  const daily = new Map<string, AgyTotal>()
+function merged(totals: readonly AttributedAgyTotal[]): AttributedAgyTotal[] {
+  const daily = new Map<string, AttributedAgyTotal>()
+  const folded = new Map<string, number>()
   for (const total of totals) {
     // Model ids have no slash here; a path-like string is not a model name.
     const model = total[1].includes('/') ? 'unknown' : modelName(total[1])
-    const key = JSON.stringify([total[0], model])
+    const baseKey = JSON.stringify([total[0], model])
+    const sum = (folded.get(baseKey) ?? 0) + total[2]
+    if (sum > MAX_ROW_TOKENS) throw new MeterError(failure)
+    folded.set(baseKey, sum)
+    const key = JSON.stringify([total[0], model, total[8]])
     const prior = daily.get(key)
     daily.set(key, [
       total[0],
@@ -72,6 +78,7 @@ function merged(totals: readonly AgyTotal[]): AgyTotal[] {
       (prior?.[5] ?? 0) + total[5],
       (prior?.[6] ?? 0) + total[6],
       (prior?.[7] ?? 0) + total[7],
+      total[8],
     ])
   }
   return [...daily.values()]
@@ -80,6 +87,9 @@ function merged(totals: readonly AgyTotal[]): AgyTotal[] {
 export async function readAgy(options: SourceOptions): Promise<SourceResult> {
   try {
     const custom = options.env?.['ANTIGRAVITY_DATA_DIR']
+    const t3Roots = new Set(
+      custom === undefined ? await t3AntigravityRoots(options) : [],
+    )
     const roots =
       custom !== undefined
         ? custom.split(',').filter(Boolean)
@@ -93,9 +103,9 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
               '.config/antigravity',
             ].map((root) => join(options.home, root, 'conversations')),
             // T3 Code runs Antigravity ("Gemini") in a profile of its own per instance.
-            ...(await t3AntigravityRoots(options)),
+            ...t3Roots,
           ]
-    const paths: string[] = []
+    const paths: { path: string; t3Profile: boolean }[] = []
     const seen = new Set<string>()
     for (const candidate of roots) {
       const nested = join(candidate, 'conversations')
@@ -112,14 +122,16 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
           (await stat(path)).mtimeMs >= options.sinceMs ||
           (await walMtime(path)) >= options.sinceMs
         )
-          paths.push(path)
+          paths.push({ path, t3Profile: t3Roots.has(candidate) })
       }
     }
     const native: DatabaseResult =
       paths.length === 0
         ? { totals: [], stems: [] }
         : await databaseRows({
-            paths: paths.toSorted(),
+            paths: paths.toSorted((a, b) =>
+              a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+            ),
             sinceMs: options.sinceMs,
           })
     if ('error' in native)
@@ -129,11 +141,10 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
     const ledger = await readT3Ledger(options, new Set(native.stems))
     if ('error' in ledger)
       return { supported: false, rows: [], reason: failure }
-    const totals = merged([...native.totals, ...ledger.totals])
-    // The layout is reverse-engineered: a total no real day reaches means the
-    // fields moved, and such a row would make the whole upload fail.
-    if (totals.some(([, , tokens]) => tokens > MAX_ROW_TOKENS))
-      return { supported: false, rows: [], reason: failure }
+    const totals = merged([
+      ...native.totals,
+      ...ledger.totals.map((total): AttributedAgyTotal => [...total, true]),
+    ])
     return {
       supported: true,
       rows: totals.map(
@@ -146,9 +157,10 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
           cacheRead,
           cacheWrite,
           reasoning,
+          t3Profile,
         ]) => ({
           date,
-          tool: 'agy',
+          ...attribute('agy', { owner: t3Profile ? 't3code' : undefined }),
           model,
           provider: model === 'unknown' ? 'unknown' : inferProvider(model),
           tokens,

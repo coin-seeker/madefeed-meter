@@ -429,6 +429,11 @@ it('reads an Orca managed account database beside the default one', async () => 
   })
   // Then
   expect(result.supported).toBe(true)
-  expect(aggregate(result.rows)[0]?.tokens).toBe(12)
+  expect(
+    aggregate(result.rows).map(({ tool, tokens }) => [tool, tokens]),
+  ).toEqual([
+    ['opencode', 5],
+    ['orca', 7],
+  ])
   expect(aggregate(overridden.rows)[0]?.tokens).toBe(5)
 })

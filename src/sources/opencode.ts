@@ -4,7 +4,6 @@ import { Worker } from 'node:worker_threads'
 import {
   count,
   directory,
-  files,
   parseJson,
   record,
   timestamp,
@@ -17,7 +16,17 @@ import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
 import { databaseWorker } from './opencode-db'
 import type { DatabaseInput, DatabaseResult } from './opencode-db'
-import { orcaOpenCodeRoots } from './orca-roots'
+import {
+  orderRoots,
+  usageFiles,
+  wrapperBases,
+  wrapperOpenCodeRoots,
+} from './wrapper-roots'
+import { isDirectory } from './orca-roots'
+import { wrapperSessions } from './wrapper-sessions'
+import type { WrapperSessions } from './wrapper-sessions'
+import type { WrapperTool } from '../tools'
+import { attribute } from './attribution'
 
 const failure = 'OpenCode 기록을 제한 시간 안에 읽지 못해 이번에는 빼고 올려요.'
 
@@ -48,11 +57,15 @@ async function databaseRows(input: DatabaseInput): Promise<DatabaseResult> {
   }
 }
 
-async function legacyRows(root: string, options: SourceOptions) {
+async function legacyRows(
+  { dir: root, owner }: { readonly dir: string; readonly owner?: WrapperTool },
+  options: SourceOptions,
+  sessions: WrapperSessions['opencode'],
+) {
   const rows = new Map<string, UsageRow>()
   const storage = join(root, 'storage/message')
-  if (!(await directory(storage))) return rows
-  for await (const path of files(storage)) {
+  if (!(await (owner ? isDirectory(storage) : directory(storage)))) return rows
+  for await (const path of usageFiles(storage, owner)) {
     if (!path.endsWith('.json') || (await stat(path)).mtimeMs < options.sinceMs)
       continue
     const data = record(parseJson(await readFile(path, 'utf8')))
@@ -85,7 +98,13 @@ async function legacyRows(root: string, options: SourceOptions) {
       typeof data['id'] === 'string' ? data['id'] : basename(path, '.json')
     rows.set(id, {
       date: kstDateOf(ms),
-      tool: 'opencode',
+      ...attribute('opencode', {
+        session:
+          typeof data['sessionID'] === 'string'
+            ? sessions.get(data['sessionID'])
+            : undefined,
+        owner,
+      }),
       model: modelName(data['modelID']),
       provider: providerName(data['providerID']),
       tokens: sum,
@@ -99,6 +118,7 @@ async function legacyRows(root: string, options: SourceOptions) {
 
 export async function readOpenCode(
   options: SourceOptions,
+  registries = wrapperSessions(options),
 ): Promise<SourceResult> {
   try {
     const env = options.env ?? {}
@@ -114,17 +134,28 @@ export async function readOpenCode(
             ...[env['LOCALAPPDATA'], env['APPDATA']].flatMap((dir) =>
               dir ? [join(dir, 'opencode')] : [],
             ),
-            // Each Orca managed account keeps its own OpenCode data directory.
-            ...(await orcaOpenCodeRoots(options)),
           ]
+    const [bases, { opencode: sessions }, discovered] = await Promise.all([
+      wrapperBases(options),
+      registries,
+      custom === undefined ? wrapperOpenCodeRoots(options) : [],
+    ])
+    const { plain, owned } = await orderRoots(
+      roots,
+      bases.filter(({ owner }) => owner === 'orca'),
+    )
     const rows: UsageRow[] = []
     const seen = new Set<string>()
     const uniqueRoots = new Map(
-      roots.filter(Boolean).map((root) => [resolve(root), root]),
+      [...plain, ...owned, ...discovered].map((root) => [
+        resolve(root.dir),
+        root,
+      ]),
     )
-    for (const root of uniqueRoots.values()) {
+    for (const location of uniqueRoots.values()) {
+      const { dir: root, owner } = location
       if (!root || !(await directory(root))) continue
-      const legacy = await legacyRows(root, options)
+      const legacy = await legacyRows(location, options, sessions)
       const entries = await readdir(root, { withFileTypes: true })
       const names = entries
         .filter((entry) => entry.isFile())
@@ -138,6 +169,8 @@ export async function readOpenCode(
           sinceMs: options.sinceMs,
           legacyIds: [...legacy.keys()],
           excludedIds: [...seen],
+          sessions: [...sessions],
+          owner: owner ?? null,
         })
         if ('error' in result)
           return { supported: false, reason: failure, rows: [] }
@@ -154,9 +187,10 @@ export async function readOpenCode(
               cacheWrite,
               reasoning,
               reported,
+              tool,
             ]) => ({
               date,
-              tool: 'opencode' as const,
+              ...attribute('opencode', { owner: tool }),
               model: modelName(model),
               provider: providerName(provider),
               tokens,

@@ -1,14 +1,21 @@
 import type { antigravityProto } from './agy-proto'
 import type { antigravityModels } from './agy-model'
-import type { antigravityMerge, AgyEvent, AgyTotal } from './agy-merge'
+import type {
+  antigravityMerge,
+  AgyEvent,
+  AttributedAgyTotal,
+} from './agy-merge'
 
 export type DatabaseInput = {
-  readonly paths: readonly string[]
+  readonly paths: readonly {
+    readonly path: string
+    readonly t3Profile: boolean
+  }[]
   readonly sinceMs: number
 }
 export type DatabaseResult =
   | {
-      readonly totals: readonly AgyTotal[]
+      readonly totals: readonly AttributedAgyTotal[]
       /** Databases that hold usage, in or out of the window. */
       readonly stems: readonly string[]
     }
@@ -36,7 +43,7 @@ export function databaseWorker(
     const { basename } = process.getBuiltinModule('node:path')
     const events: AgyEvent[] = []
     const stems = new Set<string>()
-    for (const path of input.paths) {
+    for (const { path, t3Profile } of input.paths) {
       const db = new DatabaseSync(path, { readOnly: true })
       try {
         db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=200')
@@ -173,6 +180,7 @@ export function databaseWorker(
               )
               stems.add(stem)
               events.push({
+                t3Profile,
                 ms: time[0],
                 timeRank: time[1],
                 model,

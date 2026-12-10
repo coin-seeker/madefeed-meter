@@ -90,15 +90,23 @@ it('counts usage made through T3 Code and Orca in the bundled CLI', async () => 
     const { rows, stdout } = await dryRun(f.home)
     // Then: the linked rollout once, the T3 turn only where no database has usage.
     expect(brief(rows)).toEqual([
-      ['agy', 'gemini-3.5-flash', 1037],
-      ['agy', 'gemini-4-neon', 1500],
-      ['claude-code', 'claude-sonnet-4-5', 40],
+      ['agy', 'gemini-3.5-flash', 0],
+      ['agy', 'gemini-4-neon', 0],
+      ['claude-code', 'claude-sonnet-4-5', 25],
       ['codex', 'gpt-test', 100],
-      ['opencode', 'model', 7],
+      ['opencode', 'model', 0],
+      ['orca', 'claude-sonnet-4-5', 15],
+      ['orca', 'gpt-test', 0],
+      ['orca', 'model', 7],
+      ['t3code', 'claude-sonnet-4-5', 0],
+      ['t3code', 'gemini-3.5-flash', 1037],
+      ['t3code', 'gemini-4-neon', 1500],
+      ['t3code', 'gpt-test', 0],
+      ['t3code', 'model', 0],
     ])
     expect(rows).toContainEqual(
       expect.objectContaining({
-        tool: 'agy',
+        tool: 't3code',
         model: 'gemini-4-neon',
         input: 1000,
         cacheRead: 200,
@@ -120,11 +128,13 @@ it('leaves Antigravity out when the T3 Code records are unreadable and keeps the
     // When
     const { rows, stderr } = await dryRun(f.home)
     // Then
-    expect(brief(rows)).toEqual([
-      ['claude-code', 'claude-sonnet-4-5', 40],
+    expect(brief(rows.filter(({ tokens }) => tokens > 0))).toEqual([
+      ['claude-code', 'claude-sonnet-4-5', 25],
       ['codex', 'gpt-test', 100],
-      ['opencode', 'model', 7],
+      ['orca', 'claude-sonnet-4-5', 15],
+      ['orca', 'model', 7],
     ])
+    expect(rows.some(({ model }) => model.startsWith('gemini-'))).toBe(false)
     expect(stderr).toContain('Antigravity 기록을 읽지 못해')
   } finally {
     await f.remove()
@@ -145,7 +155,10 @@ it('reads no T3 Code or Orca store under explicit source roots', async () => {
       `T3CODE_HOME=${empty}`,
     ])
     // Then: only the rollout in ~/.codex is left.
-    expect(brief(rows)).toEqual([['codex', 'gpt-test', 70]])
+    expect(brief(rows)).toEqual([
+      ['codex', 'gpt-test', 70],
+      ['orca', 'gpt-test', 0],
+    ])
   } finally {
     await f.remove()
   }

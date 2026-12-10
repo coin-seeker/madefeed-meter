@@ -5,11 +5,11 @@ import type { SourceOptions } from '../aggregate'
 
 // Any file-system refusal (missing, not a directory, no permission, a link
 // loop) leaves that Orca directory out: it must not fail the agent's own home.
-function unavailable(error: unknown): boolean {
+export function unavailable(error: unknown): boolean {
   return error instanceof Error && 'code' in error
 }
 
-async function isDirectory(path: string): Promise<boolean> {
+export async function isDirectory(path: string): Promise<boolean> {
   try {
     return await directory(path)
   } catch (error) {
@@ -18,7 +18,7 @@ async function isDirectory(path: string): Promise<boolean> {
   }
 }
 
-async function children(dir: string): Promise<string[]> {
+export async function children(dir: string): Promise<string[]> {
   try {
     const paths: string[] = []
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -37,7 +37,9 @@ async function children(dir: string): Promise<string[]> {
   }
 }
 
-async function existingDirs(candidates: readonly string[]): Promise<string[]> {
+export async function existingDirs(
+  candidates: readonly string[],
+): Promise<string[]> {
   const dirs = new Map<string, string>()
   for (const path of candidates) {
     const key = resolve(path)
@@ -46,7 +48,7 @@ async function existingDirs(candidates: readonly string[]): Promise<string[]> {
   return [...dirs.values()].toSorted()
 }
 
-function expandHome(path: string, home: string): string {
+export function expandHome(path: string, home: string): string {
   if (path === '~') return home
   return path.startsWith('~/') ? join(home, path.slice(2)) : path
 }
@@ -67,7 +69,7 @@ export async function orcaUserDataDirs(
   ])
 }
 
-function orcaGuestRoot(options: SourceOptions): string {
+export function orcaGuestRoot(options: SourceOptions): string {
   return join(options.home, '.local/share/orca')
 }
 

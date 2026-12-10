@@ -45,6 +45,10 @@ export const environmentKeys = [
   'ZCODE_HOME',
   'DSH_HOME',
   'ORCA_USER_DATA_PATH',
+  'CCS_DIR',
+  'CCS_HOME',
+  'AO_DATA_DIR',
+  'COCKPIT_TOOLS_DATA_DIR',
   'T3CODE_HOME',
 ] as const
 export function jobEnvironment(

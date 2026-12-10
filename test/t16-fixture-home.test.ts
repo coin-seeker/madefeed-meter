@@ -48,7 +48,7 @@ it('prints all 12 new tools through the bundled CLI with an isolated fixture HOM
     // Then
     const body: unknown = JSON.parse(stdout)
     expect(body).toMatchObject({
-      cliVersion: '0.11.0',
+      cliVersion: '0.12.0',
       rows: expect.any(Array),
     })
     if (

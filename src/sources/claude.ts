@@ -1,9 +1,7 @@
 import { realpath } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
 import {
   count,
   directory,
-  files,
   jsonLines,
   recentFile,
   record,
@@ -13,37 +11,29 @@ import {
 } from '../aggregate'
 import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
-import { orcaClaudeHomes } from './orca-roots'
-import { t3Homes } from './t3-roots'
+import { agentRoots, usageFiles } from './wrapper-roots'
+import { wrapperSessions } from './wrapper-sessions'
+import { attribute, CLAUDE_ENTRYPOINTS } from './attribution'
 import { inferProvider } from './vendor'
 
 export async function readClaude(
   options: SourceOptions,
+  registries = wrapperSessions(options),
 ): Promise<SourceResult> {
   const messages = new Map<string, UsageRow>()
   try {
-    const roots = new Map<string, string>()
-    for (const root of [
-      join(options.home, '.claude/projects'),
-      join(options.home, '.config/claude/projects'),
-      ...[
-        ...(options.env?.['CLAUDE_CONFIG_DIR']?.split(',') ?? []),
-        // Orca profiles and T3 Code instances may run Claude in a home of their own.
-        ...(await orcaClaudeHomes(options)),
-        ...(await t3Homes(options)).claude,
-      ]
-        .filter(Boolean)
-        .map((dir) => join(dir, 'projects')),
+    const [roots, sessions] = await Promise.all([
+      agentRoots(options, 'claude'),
+      registries,
     ])
-      roots.set(resolve(root), root)
     const read = new Set<string>()
-    for (const root of roots.values()) {
+    for (const { dir: root, owner } of roots) {
       if (!(await directory(root))) continue
       // Orca links a profile's projects to the default home: read that tree once.
       const canonical = await realpath(root)
       if (read.has(canonical)) continue
       read.add(canonical)
-      for await (const path of files(root)) {
+      for await (const path of usageFiles(root, owner)) {
         if (
           !path.endsWith('.jsonl') ||
           !(await recentFile(path, options.sinceMs))
@@ -74,10 +64,23 @@ export async function readClaude(
           const key = JSON.stringify([message['id'], event['requestId']])
           const model = modelName(message['model'])
           // Streaming/resumed snapshots may repeat with a larger final output count.
-          if (tokens > (messages.get(key)?.tokens ?? -1))
+          const prior = messages.get(key)
+          if (tokens > (prior?.tokens ?? -1))
             messages.set(key, {
               date: kstDateOf(ms),
-              tool: 'claude-code',
+              ...(prior
+                ? {
+                    tool: prior.tool,
+                    ...(prior.base ? { base: prior.base } : {}),
+                  }
+                : attribute('claude-code', {
+                    marker: CLAUDE_ENTRYPOINTS.get(event['entrypoint']),
+                    session:
+                      typeof event['sessionId'] === 'string'
+                        ? sessions.claude.get(event['sessionId'])
+                        : undefined,
+                    owner,
+                  })),
               model,
               provider: inferProvider(model),
               tokens,

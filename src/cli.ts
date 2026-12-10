@@ -6,7 +6,6 @@ import {
   requestDevice,
   pollToken,
   revokeDevice,
-  uploadUsage,
 } from './api'
 import { markBackfillDone, readConfig, saveConfig, serviceUrl } from './config'
 import { kstDateOf, windowStart } from './kst'
@@ -18,6 +17,7 @@ import * as copy from './copy'
 import { cleanDisconnected, runLogout } from './disconnect'
 import { BACKFILL_REVISION, backfillLevel, sourceRevision } from './backfill'
 import { zstdDecompressor } from './zstd'
+import { uploadRun } from './upload-run'
 export type { Runtime } from './cli-options'
 
 export async function runCli(
@@ -188,13 +188,13 @@ export async function runCli(
   const revision = sourceRevision(collected)
   const backfill = history && (first || done < revision)
   for (const source of sources) if (source.reason) diagnostic(source.reason)
-  const rows = aggregate(
-    sources
-      .flatMap((source) => source.rows)
-      .filter((row) => row.date <= kstDateOf(now)),
-  )
-  const body = payload(deviceName, rows)
+  const today = kstDateOf(now)
+  const readerRows = sources
+    .flatMap((source) => source.rows)
+    .filter((row) => row.date <= today)
   if (values['dry-run']) {
+    const rows = aggregate(readerRows)
+    const body = payload(deviceName, rows)
     if (!values['json']) {
       output(copy.dryRunHeader)
       output(copy.dryRunColumns)
@@ -213,14 +213,13 @@ export async function runCli(
     return
   }
   if (!token) return
-  let result
+  let uploaded
   try {
-    result = await uploadUsage(api, token, {
-      ...body,
-      ...(backfill
-        ? { backfill: true as const, backfillRevision: revision }
-        : {}),
-      ...(machine ? { machineId: machine } : {}),
+    uploaded = await uploadRun(api, token, {
+      deviceName,
+      rows: readerRows,
+      backfillRevision: backfill ? revision : undefined,
+      machineId: machine,
     })
   } catch (error) {
     if (!(error instanceof DisconnectedError)) throw error
@@ -230,7 +229,9 @@ export async function runCli(
     })
     return
   }
-  if (backfill) await markBackfillDone(home, { deviceToken: token, revision })
+  const { result, backfillDone } = uploaded
+  if (backfillDone)
+    await markBackfillDone(home, { deviceToken: token, revision })
   output(
     values['scheduled']
       ? copy.scheduledUpload(now, result)

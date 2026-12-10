@@ -1,8 +1,7 @@
-import { join, basename, resolve } from 'node:path'
+import { join, basename } from 'node:path'
 import {
   count,
   directory,
-  files,
   textLines,
   parseJson,
   ZstdUnavailableError,
@@ -17,8 +16,11 @@ import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
 import { zstdDecompressor } from '../zstd'
 import type { Decompressor } from '../zstd'
-import { orcaCodexHomes } from './orca-roots'
-import { t3Homes } from './t3-roots'
+import { agentRoots, usageFiles } from './wrapper-roots'
+import { wrapperSessions } from './wrapper-sessions'
+import { attribute, CODEX_ORIGINATORS } from './attribution'
+import type { WrapperTool } from '../tools'
+import { isDirectory } from './orca-roots'
 
 export async function* rolloutLines(
   path: string,
@@ -66,22 +68,18 @@ export async function recentRollout(
   return undefined
 }
 
-async function rollouts(options: SourceOptions): Promise<readonly string[]> {
-  const homes = new Map<string, string>()
-  for (const home of [
-    join(options.home, '.codex'),
-    ...(options.env?.['CODEX_HOME']?.split(',') ?? []),
-    // Orca accounts and T3 Code instances may run Codex in a home of their own.
-    ...(await orcaCodexHomes(options)),
-    ...(await t3Homes(options)).codex,
-  ])
-    if (home) homes.set(resolve(home), home)
-  const chosen = new Map<string, string>()
-  for (const home of homes.values()) {
+type Rollout = {
+  readonly path: string
+  readonly owner: WrapperTool | undefined
+}
+async function rollouts(options: SourceOptions): Promise<readonly Rollout[]> {
+  const chosen = new Map<string, Rollout>()
+  for (const { dir: home, owner } of await agentRoots(options, 'codex')) {
+    const local = new Map<string, string>()
     for (const name of ['sessions', 'archived_sessions']) {
       const root = join(home, name)
-      if (!(await directory(root))) continue
-      for await (const path of files(root)) {
+      if (!(await (owner ? isDirectory(root) : directory(root)))) continue
+      for await (const path of usageFiles(root, owner)) {
         const name = basename(path)
         if (
           !name.startsWith('rollout-') ||
@@ -89,29 +87,37 @@ async function rollouts(options: SourceOptions): Promise<readonly string[]> {
         )
           continue
         const key = name.endsWith('.zst') ? name.slice(0, -4) : name
-        if (!chosen.has(key) || name.endsWith('.jsonl')) chosen.set(key, path)
+        if (!local.has(key) || name.endsWith('.jsonl')) local.set(key, path)
       }
     }
+    for (const [key, path] of local)
+      if (!chosen.has(key)) chosen.set(key, { path, owner })
   }
-  const recent: string[] = []
-  for (const path of chosen.values()) {
+  const recent: Rollout[] = []
+  for (const { path, owner } of chosen.values()) {
     const present = await recentRollout(path, options.sinceMs)
-    if (present) recent.push(present)
+    if (present) recent.push({ path: present, owner })
   }
   return recent
 }
 
-export async function readCodex(options: SourceOptions): Promise<SourceResult> {
+export async function readCodex(
+  options: SourceOptions,
+  registries = wrapperSessions(options),
+): Promise<SourceResult> {
   const rows: UsageRow[] = []
   try {
-    const paths = await rollouts(options)
+    const [paths, sessions] = await Promise.all([rollouts(options), registries])
     const zstd =
       options.zstd === undefined
         ? zstdDecompressor()
         : (options.zstd ?? undefined)
-    if (!zstd && paths.some((path) => path.endsWith('.zst')))
+    if (!zstd && paths.some(({ path }) => path.endsWith('.zst')))
       throw new ZstdUnavailableError()
-    for (const path of paths) {
+    for (const { path, owner } of paths) {
+      let scope = attribute('codex', { owner })
+      let seenMeta = false
+      const fileStart = rows.length
       let model = 'unknown'
       let provider = 'unknown'
       let previous = 0
@@ -127,6 +133,21 @@ export async function readCodex(options: SourceOptions): Promise<SourceResult> {
         const data = record(event['payload'])
         if (event['type'] === 'session_meta') {
           provider = providerName(data['model_provider'])
+          if (!seenMeta) {
+            seenMeta = true
+            scope = attribute('codex', {
+              marker: CODEX_ORIGINATORS.get(data['originator']),
+              session:
+                typeof data['id'] === 'string'
+                  ? sessions.codex.get(data['id'])
+                  : undefined,
+              owner,
+            })
+            for (let i = fileStart; i < rows.length; i++) {
+              const row = rows[i]
+              if (row) rows[i] = { ...row, ...scope }
+            }
+          }
           continue
         }
         if (event['type'] === 'turn_context') {
@@ -179,7 +200,7 @@ export async function readCodex(options: SourceOptions): Promise<SourceResult> {
         if (Number.isFinite(ms) && ms >= options.sinceMs && delta > 0)
           rows.push({
             date: kstDateOf(ms),
-            tool: 'codex',
+            ...scope,
             model,
             provider,
             tokens: delta,

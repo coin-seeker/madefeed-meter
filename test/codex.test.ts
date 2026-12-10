@@ -325,7 +325,10 @@ it('counts rollouts from Orca account homes and T3 Code instance homes', async (
   // When
   const result = await readCodex(options)
   // Then
-  expect(aggregate(result.rows)).toEqual([row(105)])
+  expect(aggregate(result.rows)).toEqual([
+    row(30),
+    { ...row(75), tool: 'orca' },
+  ])
 })
 it('counts a rollout shared by ~/.codex and an Orca home once', async () => {
   // Given: Orca links an account's history into the default home.

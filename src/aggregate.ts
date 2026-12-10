@@ -4,30 +4,9 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pipeline } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
+import type { Tool } from './tools'
 import type { Decompressor } from './zstd'
-export type Tool =
-  | 'claude-code'
-  | 'codex'
-  | 'opencode'
-  | 'gemini'
-  | 'pi'
-  | 'omp'
-  | 'omo'
-  | 'agy'
-  | 'hermes'
-  | 'grok'
-  | 'amp'
-  | 'droid'
-  | 'codebuff'
-  | 'cline'
-  | 'goose'
-  | 'openclaw'
-  | 'kilo'
-  | 'kimi'
-  | 'qwen'
-  | 'copilot'
-  | 'zcode'
-  | 'dsh'
+export type { Tool } from './tools'
 export const MAX_ROW_TOKENS = 100_000_000_000
 export type UsageRow = {
   readonly date: string
@@ -40,6 +19,8 @@ export type UsageRow = {
   readonly cacheRead?: number
   readonly cacheWrite?: number
   readonly reasoning?: number
+  /** The agent a launcher row came from. Never uploaded: aggregate() drops it. */
+  readonly base?: Tool
 }
 export type SourceOptions = {
   readonly home: string

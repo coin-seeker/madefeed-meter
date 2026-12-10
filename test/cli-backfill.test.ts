@@ -8,6 +8,102 @@ import { readConfig, saveConfig } from '../src/config'
 import { config } from './schedule-fixtures'
 import { cliFixture } from './cli-fixtures'
 import { zstdDecompressor } from '../src/zstd'
+import type { UsageRow } from '../src/aggregate'
+import {
+  claudeEvent,
+  jsonl,
+  orcaRegistryPath,
+  registry,
+} from './wrapper-tools-fixtures'
+
+it.each(['2026-11-16', undefined, '2026-11-31'])(
+  'keeps provider groups intact in launcher history with attributedFrom=%s',
+  async (attributedFrom) => {
+    // Given
+    const { runtime, home, output } = await cliFixture()
+    await saveConfig(home, { ...config, backfill: 'done', backfillRevision: 5 })
+    const today = Date.parse('2026-11-16T00:00:00Z')
+    const old = today - 86_400_000
+    const claude = (id: string, ms: number, tokens: number) => {
+      const event = claudeEvent(id, ms, tokens)
+      return { ...event, message: { ...event.message, model: 'gpt-test' } }
+    }
+    await jsonl(join(home, '.ccs/instances/p/projects/p/log.jsonl'), [
+      claude('now', today, 9),
+      claude('old', old, 11),
+    ])
+    await registry(
+      join(home, orcaRegistryPath),
+      `CREATE TABLE provider_links(agent,provider_session_id,wsl_distro);
+    INSERT INTO provider_links VALUES ('opencode','linked','');`,
+    )
+    const db = join(home, '.local/share/opencode/opencode.db')
+    await registry(
+      db,
+      `CREATE TABLE message(id,session_id,time_created,data);
+    INSERT INTO message VALUES
+      ('a','plain',${today},'{"modelID":"gpt-test","providerID":"openai","tokens":{"input":31}}'),
+      ('b','plain',${today},'{"modelID":"gpt-test","providerID":"openrouter","tokens":{"input":53}}'),
+      ('c','linked',${today},'{"modelID":"gpt-test","providerID":"openai","tokens":{"input":17}}');`,
+    )
+    const bodies: { rows: UsageRow[]; backfill?: true }[] = []
+    // When
+    await runCli(['upload', '--no-auto', '--json'], {
+      ...runtime,
+      zstd: zstdDecompressor() ?? null,
+      fetch: async (_, init) => {
+        const body: (typeof bodies)[number] = JSON.parse(String(init?.body))
+        bodies.push(body)
+        const accepted = body.backfill
+          ? body.rows.length
+          : body.rows.filter((r) => attributedFrom && r.date >= attributedFrom)
+              .length
+        return Response.json({
+          accepted,
+          ignored: body.rows.length - accepted,
+          attributedFrom,
+          weekTokens: 0,
+          votesGranted: 0,
+        })
+      },
+    })
+    // Then
+    const opencode = bodies[0]?.rows.filter((r) => r.tool === 'opencode')
+    expect(opencode?.map((r) => [r.provider, r.tokens])).toEqual([
+      ['openai', 31],
+      ['openrouter', 53],
+    ])
+    expect(bodies[0]?.rows).toContainEqual(
+      expect.objectContaining({ tool: 'ccs', tokens: 9 }),
+    )
+    expect(bodies[0]?.rows.some((r) => r.tool === 'gemini')).toBe(false)
+    expect(bodies[0]?.backfill).toBeUndefined()
+    if (attributedFrom === '2026-11-16') {
+      expect(bodies).toHaveLength(2)
+      expect(bodies[1]?.backfill).toBe(true)
+      expect(bodies[1]?.rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            date: '2026-11-15',
+            tool: 'claude-code',
+            tokens: 11,
+          }),
+          expect.objectContaining({ tool: 'gemini' }),
+        ]),
+      )
+      expect(
+        bodies[1]?.rows.every(
+          (r) => r.tool === 'claude-code' || r.tool === 'gemini',
+        ),
+      ).toBe(true)
+      expect(JSON.parse(output.join(''))).toMatchObject({ ignored: 0 })
+      expect((await readConfig(home))?.backfillRevision).toBe(6)
+    } else {
+      expect(bodies).toHaveLength(1)
+      expect((await readConfig(home))?.backfillRevision).toBe(5)
+    }
+  },
+)
 
 it.each(['login', 'upload'])(
   'uploads exactly thirty days after fresh %s saves its token',

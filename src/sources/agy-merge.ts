@@ -12,6 +12,7 @@ export type AgyEvent = {
   cacheWrite: number
   cacheRead: number
   reasoning: number
+  t3Profile: boolean
 }
 export type AgyTotal = readonly [
   string,
@@ -23,8 +24,10 @@ export type AgyTotal = readonly [
   number,
   number,
 ]
+export type AttributedAgyTotal = readonly [...AgyTotal, t3Profile: boolean]
 export function antigravityMerge() {
   const fold = (target: AgyEvent, duplicate: AgyEvent) => {
+    target.t3Profile &&= duplicate.t3Profile
     target.input = Math.max(target.input, duplicate.input)
     target.visible = Math.max(target.visible, duplicate.visible)
     target.cacheWrite = Math.max(target.cacheWrite, duplicate.cacheWrite)
@@ -52,7 +55,7 @@ export function antigravityMerge() {
   const totals = (
     events: readonly AgyEvent[],
     sinceMs: number,
-  ): readonly AgyTotal[] => {
+  ): readonly AttributedAgyTotal[] => {
     const slots: (AgyEvent | undefined)[] = []
     const indexes = new Map<string, number>()
     for (const event of events) {
@@ -79,7 +82,7 @@ export function antigravityMerge() {
       fold(target, event)
       for (const key of target.keys) indexes.set(key, first)
     }
-    const daily = new Map<string, AgyTotal>()
+    const daily = new Map<string, AttributedAgyTotal>()
     for (const event of slots) {
       if (!event || event.ms < sinceMs) continue
       let model =
@@ -97,7 +100,7 @@ export function antigravityMerge() {
         break
       }
       const date = new Date(event.ms + 32400000).toISOString().slice(0, 10)
-      const key = JSON.stringify([date, model])
+      const key = JSON.stringify([date, model, event.t3Profile])
       const prior = daily.get(key)
       const tokens =
         event.input + event.cacheWrite + event.cacheRead + event.output
@@ -110,6 +113,7 @@ export function antigravityMerge() {
         (prior?.[5] ?? 0) + event.cacheRead,
         (prior?.[6] ?? 0) + event.cacheWrite,
         (prior?.[7] ?? 0) + event.reasoning,
+        event.t3Profile,
       ])
     }
     return [...daily.values()]
