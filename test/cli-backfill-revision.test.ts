@@ -138,8 +138,8 @@ it('keeps the one-time re-sum when the Codex history cannot be read during it', 
   })
 })
 
-it.each([2, 3, 4])(
-  're-sums revision %i once as revision 5 then sends plain uploads',
+it.each([2, 3, 4, 5])(
+  're-sums revision %i once as revision 6 then sends plain uploads',
   async (revision) => {
     // Given
     const { runtime, home, bodies } = await cliFixture()
@@ -164,17 +164,22 @@ it.each([2, 3, 4])(
     await runCli(['upload', '--no-auto'], { ...runtime, zstd })
     // Then
     expect(bodies).toEqual([
-      expect.objectContaining({ backfill: true, backfillRevision: 5 }),
+      expect.objectContaining({
+        backfill: true,
+        backfillRevision: BACKFILL_REVISION,
+      }),
       expect.not.objectContaining({ backfill: true }),
     ])
     expect(JSON.stringify(bodies[0])).toContain('history')
-    expect(await readConfig(home)).toMatchObject({ backfillRevision: 5 })
+    expect(await readConfig(home)).toMatchObject({
+      backfillRevision: BACKFILL_REVISION,
+    })
   },
 )
 
 it.each([
   {
-    title: 'claims revision 3 while Hermes cannot be read, then 5 once it can',
+    title: 'claims revision 3 while Hermes cannot be read, then 6 once it can',
     directory: '.hermes',
     file: 'state.db',
     reason: 'Hermes 기록을 읽지 못해 이번에는 빼고 올려요.',
@@ -189,7 +194,7 @@ it.each([
   },
   {
     title:
-      'claims revision 4 while a new reader fails, then 5 once it recovers',
+      'claims revision 4 while a new reader fails, then 6 once it recovers',
     directory: '.local/share/goose/sessions',
     file: 'sessions.db',
     reason: 'Goose 기록을 읽지 못해 이번에는 빼고 올려요.',
@@ -209,14 +214,19 @@ it.each([
   await rm(root, { recursive: true })
   await runCli(['upload', '--no-auto'], { ...runtime, zstd })
   await runCli(['upload', '--no-auto'], { ...runtime, zstd })
-  // Then: the failed read preserves a revision-5 re-sum for the recovery.
+  // Then: the failed read preserves a revision-6 re-sum for the recovery.
   expect(bodies).toEqual([
     expect.objectContaining({ backfill: true, backfillRevision: revision }),
-    expect.objectContaining({ backfill: true, backfillRevision: 5 }),
+    expect.objectContaining({
+      backfill: true,
+      backfillRevision: BACKFILL_REVISION,
+    }),
     expect.not.objectContaining({ backfill: true }),
   ])
   expect(diagnostic).toContain(reason)
-  expect(await readConfig(home)).toMatchObject({ backfillRevision: 5 })
+  expect(await readConfig(home)).toMatchObject({
+    backfillRevision: BACKFILL_REVISION,
+  })
 })
 
 it('keeps a revision-3 device without a backfill while Hermes cannot be read', async () => {

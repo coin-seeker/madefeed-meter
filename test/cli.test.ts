@@ -24,6 +24,7 @@ it('lists all supported tools and explains versioned history in help', async () 
   expect(output.join('')).toContain(
     '더 많은 기록을 읽는 버전에서는 지난 30일을 한 번 다시 합산해요.',
   )
+  expect(output.join('')).toContain('T3 Code·Orca로 실행한 사용량도 읽어요.')
 })
 it.each([2, 3, 4, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '2', null])(
   'reads only positive safe integer backfill revisions: %s',
@@ -71,7 +72,7 @@ it('dry-run never calls injected fetch and prints the exact upload body without 
   expect(calls).toBe(0)
   expect(JSON.parse(output.join(''))).toEqual({
     deviceName: expect.any(String),
-    cliVersion: '0.10.0',
+    cliVersion: '0.11.0',
     rows: [],
   })
 })

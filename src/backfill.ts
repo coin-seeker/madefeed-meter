@@ -1,8 +1,9 @@
 import type { Config } from './config'
 import type { readSources } from './sources'
 
-// Revision 5 also requires every reader added in 0.10.0 to succeed.
-export const BACKFILL_REVISION = 5
+// Revision 6 also reads the homes T3 Code and Orca keep; like revision 5 it
+// requires every reader added in 0.10.0 to succeed.
+export const BACKFILL_REVISION = 6
 export const AGY_HERMES_REVISION = 4
 // A history sum that read Codex but not both Antigravity and Hermes.
 export const CODEX_REVISION = 3
