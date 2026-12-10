@@ -17,6 +17,7 @@ import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
 import { databaseWorker } from './opencode-db'
 import type { DatabaseInput, DatabaseResult } from './opencode-db'
+import { orcaOpenCodeRoots } from './orca-roots'
 
 const failure = 'OpenCode 기록을 제한 시간 안에 읽지 못해 이번에는 빼고 올려요.'
 
@@ -113,6 +114,8 @@ export async function readOpenCode(
             ...[env['LOCALAPPDATA'], env['APPDATA']].flatMap((dir) =>
               dir ? [join(dir, 'opencode')] : [],
             ),
+            // Each Orca managed account keeps its own OpenCode data directory.
+            ...(await orcaOpenCodeRoots(options)),
           ]
     const rows: UsageRow[] = []
     const seen = new Set<string>()

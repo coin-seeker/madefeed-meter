@@ -7,7 +7,11 @@ export type DatabaseInput = {
   readonly sinceMs: number
 }
 export type DatabaseResult =
-  | { readonly totals: readonly AgyTotal[] }
+  | {
+      readonly totals: readonly AgyTotal[]
+      /** Databases that hold usage, in or out of the window. */
+      readonly stems: readonly string[]
+    }
   | { readonly error: true }
 type Proto = ReturnType<typeof antigravityProto>
 type Models = ReturnType<typeof antigravityModels>
@@ -31,6 +35,7 @@ export function databaseWorker(
     const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
     const { basename } = process.getBuiltinModule('node:path')
     const events: AgyEvent[] = []
+    const stems = new Set<string>()
     for (const path of input.paths) {
       const db = new DatabaseSync(path, { readOnly: true })
       try {
@@ -166,6 +171,7 @@ export function databaseWorker(
                 { model: context, id: row.data.modelId },
                 names,
               )
+              stems.add(stem)
               events.push({
                 ms: time[0],
                 timeRank: time[1],
@@ -206,7 +212,10 @@ export function databaseWorker(
         db.close()
       }
     }
-    return { totals: merge.totals(events, input.sinceMs) }
+    return {
+      totals: merge.totals(events, input.sinceMs),
+      stems: [...stems].toSorted(),
+    }
   } catch (error) {
     if (error instanceof Error) return { error: true }
     throw error

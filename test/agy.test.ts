@@ -4,6 +4,10 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readAgy } from '../src/sources/agy'
+import { databaseWorker } from '../src/sources/agy-db'
+import { antigravityMerge } from '../src/sources/agy-merge'
+import { antigravityModels } from '../src/sources/agy-model'
+import { antigravityProto } from '../src/sources/agy-proto'
 import { bfield, vfield, generation, modelStep, database } from './agy-fixtures'
 
 // SIZE_OK: the task requires the real DDL, wire encoder and source contract cases in this single owned test file.
@@ -284,5 +288,34 @@ it('leaves the source out when a daily total is beyond any real day', async () =
     supported: false,
     rows: [],
     reason: 'Antigravity 기록을 읽지 못해 이번에는 빼고 올려요.',
+  })
+})
+
+it('reports the stems of databases that hold usage regardless of the window', async () => {
+  // Given: usage before the window, usage inside it, and a step without counts.
+  const options = await fixture()
+  database(options.root, 'conv-a.db', {
+    steps: [modelStep({ secs: seconds - 86_400 * 30 })],
+  })
+  database(options.root, 'conv-b.db', { steps: [modelStep()] })
+  database(options.root, 'conv-c.db', {
+    steps: [modelStep({ input: 0, output: 0, reasoning: 0, visible: 0 })],
+  })
+  // When
+  const result = databaseWorker(
+    {
+      paths: ['conv-a.db', 'conv-b.db', 'conv-c.db'].map((name) =>
+        join(options.root, name),
+      ),
+      sinceMs,
+    },
+    antigravityProto(),
+    antigravityModels(),
+    antigravityMerge(),
+  )
+  // Then
+  expect(result).toEqual({
+    totals: [['2026-11-15', 'gemini-3.5-flash', 1037, 1000, 37, 0, 0, 30]],
+    stems: ['conv-a', 'conv-b'],
   })
 })

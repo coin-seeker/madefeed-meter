@@ -14,6 +14,9 @@ import type { DatabaseInput, DatabaseResult } from './agy-db'
 import { antigravityProto } from './agy-proto'
 import { antigravityModels } from './agy-model'
 import { antigravityMerge } from './agy-merge'
+import type { AgyTotal } from './agy-merge'
+import { readT3Ledger } from './t3-ledger'
+import { t3AntigravityRoots } from './t3-roots'
 import { inferProvider } from './vendor'
 
 const failure = 'Antigravity 기록을 읽지 못해 이번에는 빼고 올려요.'
@@ -52,6 +55,30 @@ async function walMtime(path: string): Promise<number> {
   }
 }
 
+function merged(totals: readonly AgyTotal[]): AgyTotal[] {
+  const daily = new Map<string, AgyTotal>()
+  for (const total of totals) {
+    const key = JSON.stringify([total[0], total[1]])
+    const prior = daily.get(key)
+    daily.set(
+      key,
+      prior
+        ? [
+            total[0],
+            total[1],
+            prior[2] + total[2],
+            prior[3] + total[3],
+            prior[4] + total[4],
+            prior[5] + total[5],
+            prior[6] + total[6],
+            prior[7] + total[7],
+          ]
+        : total,
+    )
+  }
+  return [...daily.values()]
+}
+
 export async function readAgy(options: SourceOptions): Promise<SourceResult> {
   try {
     const custom = options.env?.['ANTIGRAVITY_DATA_DIR']
@@ -59,13 +86,17 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
       custom !== undefined
         ? custom.split(',').filter(Boolean)
         : [
-            '.gemini/antigravity',
-            '.gemini/antigravity-cli',
-            '.gemini/antigravity-ide',
-            '.gemini/antigravity-backup',
-            '.gemini/antigravity-acp',
-            '.config/antigravity',
-          ].map((root) => join(options.home, root, 'conversations'))
+            ...[
+              '.gemini/antigravity',
+              '.gemini/antigravity-cli',
+              '.gemini/antigravity-ide',
+              '.gemini/antigravity-backup',
+              '.gemini/antigravity-acp',
+              '.config/antigravity',
+            ].map((root) => join(options.home, root, 'conversations')),
+            // T3 Code runs Antigravity ("Gemini") in a profile of its own per instance.
+            ...(await t3AntigravityRoots(options)),
+          ]
     const paths: string[] = []
     const seen = new Set<string>()
     for (const candidate of roots) {
@@ -86,21 +117,28 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
           paths.push(path)
       }
     }
-    if (paths.length === 0) return { supported: true, rows: [] }
-    const result = await databaseRows({
-      paths: paths.toSorted(),
-      sinceMs: options.sinceMs,
-    })
+    const native: DatabaseResult =
+      paths.length === 0
+        ? { totals: [], stems: [] }
+        : await databaseRows({
+            paths: paths.toSorted(),
+            sinceMs: options.sinceMs,
+          })
+    if ('error' in native)
+      return { supported: false, rows: [], reason: failure }
+    // Recent Antigravity builds may leave a conversation's database without
+    // usage; T3 Code's own turn records stand in for those conversations only.
+    const ledger = await readT3Ledger(options, new Set(native.stems))
+    if ('error' in ledger)
+      return { supported: false, rows: [], reason: failure }
+    const totals = merged([...native.totals, ...ledger.totals])
     // The layout is reverse-engineered: a total no real day reaches means the
     // fields moved, and such a row would make the whole upload fail.
-    if (
-      'error' in result ||
-      result.totals.some(([, , tokens]) => tokens > MAX_ROW_TOKENS)
-    )
+    if (totals.some(([, , tokens]) => tokens > MAX_ROW_TOKENS))
       return { supported: false, rows: [], reason: failure }
     return {
       supported: true,
-      rows: result.totals.map(
+      rows: totals.map(
         ([
           date,
           model,

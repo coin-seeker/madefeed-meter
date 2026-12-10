@@ -31,6 +31,8 @@ it('forwards all new source overrides to every schedule format', async () => {
     'COPILOT_HOME',
     'ZCODE_HOME',
     'DSH_HOME',
+    'ORCA_USER_DATA_PATH',
+    'T3CODE_HOME',
   ]
   const configured = {
     ...context,

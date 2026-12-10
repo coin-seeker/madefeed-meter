@@ -44,6 +44,8 @@ export const environmentKeys = [
   'COPILOT_HOME',
   'ZCODE_HOME',
   'DSH_HOME',
+  'ORCA_USER_DATA_PATH',
+  'T3CODE_HOME',
 ] as const
 export function jobEnvironment(
   context: ScheduleContext,

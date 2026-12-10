@@ -297,3 +297,49 @@ it('follows a rollout that Codex compressed between listing and reading', async 
   expect(present).toBe(`${listed}.zst`)
   expect(gone).toBeUndefined()
 })
+
+it('counts rollouts from Orca account homes and T3 Code instance homes', async () => {
+  // Given
+  const options = await fixture()
+  const orca = join(options.home, 'Library/Application Support/orca')
+  await put(
+    join(orca, 'codex-accounts/a/home/sessions/2026/11/15/rollout-a.jsonl'),
+    content(70),
+  )
+  await put(
+    join(orca, 'codex-runtime-home/home/archived_sessions/rollout-r.jsonl'),
+    content(5),
+  )
+  await put(
+    join(options.home, 't3-codex/sessions/rollout-b.jsonl'),
+    content(30),
+  )
+  await put(
+    join(options.home, '.t3/userdata/settings.json'),
+    JSON.stringify({
+      providerInstances: {
+        work: { driver: 'codex', config: { homePath: '~/t3-codex' } },
+      },
+    }),
+  )
+  // When
+  const result = await readCodex(options)
+  // Then
+  expect(aggregate(result.rows)).toEqual([row(105)])
+})
+it('counts a rollout shared by ~/.codex and an Orca home once', async () => {
+  // Given: Orca links an account's history into the default home.
+  const options = await fixture()
+  for (const home of [
+    join(options.home, '.codex'),
+    join(
+      options.home,
+      'Library/Application Support/orca/codex-runtime-home/home',
+    ),
+  ])
+    await put(join(home, 'sessions/2026/11/15/rollout-s.jsonl'), content(70))
+  // When
+  const result = await readCodex(options)
+  // Then
+  expect(aggregate(result.rows)).toEqual([row(70)])
+})

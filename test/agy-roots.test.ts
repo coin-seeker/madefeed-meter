@@ -113,3 +113,39 @@ it('R6 silently skips empty snapshots and unrelated schemas', async () => {
   // Then
   expect(result).toEqual({ supported: true, rows: [] })
 })
+it('R7 reads the Antigravity profile T3 Code keeps per instance', async () => {
+  // Given
+  const options = await setup()
+  const dir = join(
+    options.home,
+    '.t3/userdata/providers/antigravity/h1/antigravity-acp/conversations',
+  )
+  await mkdir(dir, { recursive: true })
+  database(dir, 'c1.db', { steps: [modelStep()] })
+  // When
+  const result = await readAgy({ ...options, env: {} })
+  const custom = await readAgy({
+    ...options,
+    env: { T3CODE_HOME: join(options.home, 'elsewhere') },
+  })
+  // Then
+  expect(result.rows.map((row) => row.tokens)).toEqual([1037])
+  expect(custom).toEqual({ supported: true, rows: [] })
+})
+it('R8 ignores T3 Code under an explicit Antigravity root', async () => {
+  // Given
+  const options = await setup()
+  const dir = join(
+    options.home,
+    '.t3/userdata/providers/antigravity/h1/antigravity-acp/conversations',
+  )
+  await mkdir(dir, { recursive: true })
+  database(dir, 'c1.db', { steps: [modelStep()] })
+  // When
+  const result = await readAgy({
+    ...options,
+    env: { ANTIGRAVITY_DATA_DIR: options.root },
+  })
+  // Then
+  expect(result).toEqual({ supported: true, rows: [] })
+})

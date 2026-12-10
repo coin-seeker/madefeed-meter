@@ -12,6 +12,8 @@ import {
 } from '../aggregate'
 import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
+import { orcaClaudeHomes } from './orca-roots'
+import { t3Homes } from './t3-roots'
 import { inferProvider } from './vendor'
 
 export async function readClaude(
@@ -23,7 +25,12 @@ export async function readClaude(
     for (const root of [
       join(options.home, '.claude/projects'),
       join(options.home, '.config/claude/projects'),
-      ...(options.env?.['CLAUDE_CONFIG_DIR']?.split(',') ?? [])
+      ...[
+        ...(options.env?.['CLAUDE_CONFIG_DIR']?.split(',') ?? []),
+        // Orca profiles and T3 Code instances may run Claude in a home of their own.
+        ...(await orcaClaudeHomes(options)),
+        ...(await t3Homes(options)).claude,
+      ]
         .filter(Boolean)
         .map((dir) => join(dir, 'projects')),
     ])

@@ -395,3 +395,40 @@ it('uses absolute XDG_DATA_HOME and ignores relative XDG paths', async () => {
   expect(relative.rows[0]?.tokens).toBe(19)
   expect(empty).toEqual({ supported: true, rows: [] })
 })
+
+it('reads an Orca managed account database beside the default one', async () => {
+  // Given
+  const options = await fixture()
+  const managed = join(
+    options.home,
+    'Library/Application Support/orca/managed-data-accounts/opencode/acc/data/opencode',
+  )
+  await mkdir(managed, { recursive: true })
+  for (const [root, id, total] of [
+    [options.root, 'default', 5],
+    [managed, 'managed', 7],
+    [managed, 'default', 5],
+  ] as const) {
+    const db = root === managed && id === 'default' ? undefined : database(root)
+    if (!db) continue
+    const insert = db.prepare('INSERT INTO message VALUES (?,?,?,?,?)')
+    insert.run(
+      id,
+      's',
+      sinceMs,
+      sinceMs,
+      JSON.stringify({ modelID: 'model', tokens: { total } }),
+    )
+    db.close()
+  }
+  // When
+  const result = await readOpenCode(options)
+  const overridden = await readOpenCode({
+    ...options,
+    env: { OPENCODE_DATA_DIR: options.root },
+  })
+  // Then
+  expect(result.supported).toBe(true)
+  expect(aggregate(result.rows)[0]?.tokens).toBe(12)
+  expect(aggregate(overridden.rows)[0]?.tokens).toBe(5)
+})

@@ -17,6 +17,8 @@ import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
 import { zstdDecompressor } from '../zstd'
 import type { Decompressor } from '../zstd'
+import { orcaCodexHomes } from './orca-roots'
+import { t3Homes } from './t3-roots'
 
 export async function* rolloutLines(
   path: string,
@@ -69,6 +71,9 @@ async function rollouts(options: SourceOptions): Promise<readonly string[]> {
   for (const home of [
     join(options.home, '.codex'),
     ...(options.env?.['CODEX_HOME']?.split(',') ?? []),
+    // Orca accounts and T3 Code instances may run Codex in a home of their own.
+    ...(await orcaCodexHomes(options)),
+    ...(await t3Homes(options)).codex,
   ])
     if (home) homes.set(resolve(home), home)
   const chosen = new Map<string, string>()
