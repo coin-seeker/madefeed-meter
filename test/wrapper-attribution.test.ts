@@ -1,8 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { aggregate } from '../src/aggregate'
+import { runCli } from '../src/cli'
+import { saveConfig } from '../src/config'
+import { cliFixture } from './cli-fixtures'
+import { config } from './schedule-fixtures'
 import { readSources } from '../src/sources'
 import { readAgy } from '../src/sources/agy'
 import { readClaude } from '../src/sources/claude'
@@ -18,6 +22,177 @@ import {
 } from './wrapper-tools-fixtures'
 
 const ms = Date.parse('2026-11-16T00:00:00Z')
+
+it('does not ask the server to clear omitted Antigravity models when its reading is partial', async () => {
+  // Given
+  const { home, runtime, bodies } = await cliFixture()
+  await saveConfig(home, { ...config, backfill: 'done', backfillRevision: 6 })
+  const corrupt = join(home, '.local/share/opencode/opencode.db')
+  await mkdir(dirname(corrupt), { recursive: true })
+  await writeFile(corrupt, 'not sqlite')
+  const plain = join(home, '.gemini/antigravity/conversations')
+  const profile = join(
+    home,
+    '.t3/userdata/providers/antigravity/h/antigravity-acp/conversations',
+  )
+  for (const dir of [plain, profile]) await mkdir(dir, { recursive: true })
+  database(plain, 'plain.db', {
+    steps: [modelStep({ id: 'plain', secs: ms / 1000 })],
+  })
+  database(profile, 'profile.db', {
+    steps: [modelStep({ id: 'profile', secs: ms / 1000, model: 1 })],
+  })
+  // When
+  await runCli(['upload', '--no-auto'], runtime)
+  // Then
+  expect(bodies[0]).toMatchObject({
+    rows: expect.arrayContaining([
+      expect.objectContaining({ tool: 'agy', tokens: 1037 }),
+    ]),
+  })
+  expect(bodies[0]).not.toHaveProperty('completeTools')
+})
+
+it.each(['opencode', 'agy'] as const)(
+  'withholds only unsafe groups when %s fails',
+  (failed) =>
+    inHome(async (home) => {
+      // Given
+      const corrupt =
+        failed === 'opencode'
+          ? '.local/share/opencode/opencode.db'
+          : '.gemini/antigravity/conversations/bad.db'
+      await mkdir(dirname(join(home, corrupt)), { recursive: true })
+      await writeFile(join(home, corrupt), 'not sqlite')
+      await mkdir(join(home, '.t3/userdata'), { recursive: true })
+      await mkdir(join(home, '.ao'), { recursive: true })
+      const plain = join(home, '.codex/sessions')
+      await jsonl(join(plain, 'rollout-plain.jsonl'), rollout('plain', ms, 60))
+      const [meta, , count] = rollout('other-provider', ms, 70)
+      await jsonl(join(plain, 'rollout-provider.jsonl'), [
+        {
+          ...meta,
+          payload: { id: 'other-provider', model_provider: 'openrouter' },
+        },
+        { type: 'turn_context', payload: { model: 'gpt-test' } },
+        count,
+      ])
+      await jsonl(
+        join(plain, 'rollout-orca.jsonl'),
+        rollout('orca', ms, 40, 'orca_desktop'),
+      )
+      await jsonl(join(plain, 'rollout-other.jsonl'), [
+        { type: 'turn_context', payload: { model: 'other-model' } },
+        count,
+      ])
+      await jsonl(
+        join(home, '.ccs/codex-instances/p/sessions/rollout-ccs.jsonl'),
+        rollout('ccs', ms, 3),
+      )
+      // When
+      const result = await readSources({ home, sinceMs: 0 })
+      // Then
+      expect(
+        failed === 'opencode' ? result.results[2]?.supported : result.agy,
+      ).toBe(false)
+      const rows = result.results.flatMap((source) => source.rows)
+      expect(rows.some(({ tool }) => tool === 't3code')).toBe(false)
+      expect(rows.some(({ tool }) => tool === 'ao')).toBe(failed === 'agy')
+      expect(
+        rows
+          .filter(({ tool }) => tool === 'orca')
+          .some(({ tokens }) => tokens === 40),
+      ).toBe(failed === 'agy')
+      if (failed === 'opencode')
+        expect(rows.some(({ tool }) => tool === 'orca')).toBe(false)
+      expect(
+        rows
+          .filter(({ tool, model }) => tool === 'codex' && model === 'gpt-test')
+          .map(({ tokens }) => tokens),
+      ).toEqual(failed === 'opencode' ? [] : [60, 70])
+      expect(rows).toContainEqual(
+        expect.objectContaining({
+          tool: 'codex',
+          model: 'other-model',
+          tokens: 70,
+        }),
+      )
+      expect(rows).toContainEqual(
+        expect.objectContaining({ tool: 'ccs', tokens: 3 }),
+      )
+    }),
+)
+
+it('keeps readable Claude usage when a CCS transcript cannot be opened', () =>
+  inHome(async (home) => {
+    if (process.getuid?.() === 0) return
+    // Given
+    const wrapper = join(home, '.ccs/instances/p/projects/x')
+    const blocked = join(wrapper, 'blocked.jsonl')
+    await jsonl(blocked, [claudeEvent('blocked', ms, 99)])
+    await jsonl(join(wrapper, 'readable.jsonl'), [
+      claudeEvent('wrapper', ms, 3),
+    ])
+    await jsonl(join(home, '.claude/projects/x/native.jsonl'), [
+      claudeEvent('plain', ms, 5),
+    ])
+    await chmod(blocked, 0)
+    try {
+      // When
+      const result = await readClaude({ home, sinceMs: 0 })
+      // Then
+      expect(result.supported).toBe(true)
+      expect(
+        aggregate(result.rows).map(({ tool, tokens }) => [tool, tokens]),
+      ).toEqual([
+        ['ccs', 3],
+        ['claude-code', 5],
+      ])
+    } finally {
+      await chmod(blocked, 0o600)
+    }
+  }))
+
+it('keeps readable Codex usage when a T3-discovered home contains an unreadable directory', () =>
+  inHome(async (home) => {
+    if (process.getuid?.() === 0) return
+    // Given
+    const wrapper = join(home, 'external-codex')
+    const blocked = join(wrapper, 'sessions/blocked')
+    await jsonl(
+      join(blocked, 'rollout-blocked.jsonl'),
+      rollout('blocked', ms, 99),
+    )
+    await jsonl(
+      join(wrapper, 'sessions/rollout-readable.jsonl'),
+      rollout('wrapper', ms, 3, 'T3 Code'),
+    )
+    await jsonl(
+      join(home, '.codex/sessions/rollout-native.jsonl'),
+      rollout('plain', ms, 5),
+    )
+    const settings = join(home, '.t3/userdata/settings.json')
+    await mkdir(dirname(settings), { recursive: true })
+    await writeFile(
+      settings,
+      JSON.stringify({ providers: { codex: { homePath: wrapper } } }),
+    )
+    await chmod(blocked, 0)
+    try {
+      // When
+      const result = await readCodex({ home, sinceMs: 0 })
+      // Then
+      expect(result.supported).toBe(true)
+      expect(
+        aggregate(result.rows).map(({ tool, tokens }) => [tool, tokens]),
+      ).toEqual([
+        ['codex', 5],
+        ['t3code', 3],
+      ])
+    } finally {
+      await chmod(blocked, 0o700)
+    }
+  }))
 async function inHome(run: (home: string) => Promise<void>) {
   const home = await mkdtemp(join(tmpdir(), 'meter-attribution-'))
   try {

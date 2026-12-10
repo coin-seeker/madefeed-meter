@@ -172,8 +172,13 @@ export async function uploadUsage(
   const boundaries = new Set<string | undefined>()
   const safe = payload(body.deviceName, body.rows)
   for (const rows of uploadChunks(safe.rows)) {
-    const completeTools = COMPLETE_TOOLS.filter((tool) =>
-      rows.some((row) => row.tool === tool),
+    const partialAgy = rows.some(
+      (row) => row.tool === 'agy' && api.partialAgyDates?.has(row.date),
+    )
+    const completeTools = COMPLETE_TOOLS.filter(
+      (tool) =>
+        !(tool === 'agy' && partialAgy) &&
+        rows.some((row) => row.tool === tool),
     )
     const { status, data } = await post(api, {
       path: '/api/meter/usage',

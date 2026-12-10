@@ -11,7 +11,8 @@ import {
 } from '../aggregate'
 import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
-import { agentRoots, usageFiles } from './wrapper-roots'
+import { agentRoots } from './wrapper-roots'
+import { optionalRead, usageFiles } from './wrapper-files'
 import { wrapperSessions } from './wrapper-sessions'
 import { attribute, CLAUDE_ENTRYPOINTS } from './attribution'
 import { inferProvider } from './vendor'
@@ -27,69 +28,77 @@ export async function readClaude(
       registries,
     ])
     const read = new Set<string>()
-    for (const { dir: root, owner } of roots) {
-      if (!(await directory(root))) continue
+    for (const { dir: root, owner, optional } of roots) {
+      if (!(await optionalRead(optional, () => directory(root)))) continue
       // Orca links a profile's projects to the default home: read that tree once.
-      const canonical = await realpath(root)
-      if (read.has(canonical)) continue
+      const canonical = await optionalRead(optional, () => realpath(root))
+      if (!canonical || read.has(canonical)) continue
       read.add(canonical)
-      for await (const path of usageFiles(root, owner)) {
+      for await (const path of usageFiles(root, optional)) {
         if (
           !path.endsWith('.jsonl') ||
-          !(await recentFile(path, options.sinceMs))
+          !(await optionalRead(optional, () =>
+            recentFile(path, options.sinceMs),
+          ))
         )
           continue
-        for await (const value of jsonLines(path)) {
-          const event = record(value)
-          if (event['type'] !== 'assistant') continue
-          const message = record(event['message'])
-          const ms = timestamp(event['timestamp'])
-          if (
-            !Number.isFinite(ms) ||
-            ms < options.sinceMs ||
-            message['model'] === '<synthetic>'
-          )
-            continue
-          if (
-            typeof message['id'] !== 'string' ||
-            typeof event['requestId'] !== 'string'
-          )
-            continue
-          const usage = record(message['usage'])
-          const tokens =
-            count(usage['input_tokens']) +
-            count(usage['output_tokens']) +
-            count(usage['cache_creation_input_tokens']) +
-            count(usage['cache_read_input_tokens'])
-          const key = JSON.stringify([message['id'], event['requestId']])
-          const model = modelName(message['model'])
-          // Streaming/resumed snapshots may repeat with a larger final output count.
-          const prior = messages.get(key)
-          if (tokens > (prior?.tokens ?? -1))
-            messages.set(key, {
-              date: kstDateOf(ms),
-              ...(prior
-                ? {
-                    tool: prior.tool,
-                    ...(prior.base ? { base: prior.base } : {}),
-                  }
-                : attribute('claude-code', {
-                    marker: CLAUDE_ENTRYPOINTS.get(event['entrypoint']),
-                    session:
-                      typeof event['sessionId'] === 'string'
-                        ? sessions.claude.get(event['sessionId'])
-                        : undefined,
-                    owner,
-                  })),
-              model,
-              provider: inferProvider(model),
-              tokens,
-              input: count(usage['input_tokens']),
-              output: count(usage['output_tokens']),
-              cacheRead: count(usage['cache_read_input_tokens']),
-              cacheWrite: count(usage['cache_creation_input_tokens']),
-            })
-        }
+        const updates = optional ? new Map<string, UsageRow>() : messages
+        const complete = await optionalRead(optional, async () => {
+          for await (const value of jsonLines(path)) {
+            const event = record(value)
+            if (event['type'] !== 'assistant') continue
+            const message = record(event['message'])
+            const ms = timestamp(event['timestamp'])
+            if (
+              !Number.isFinite(ms) ||
+              ms < options.sinceMs ||
+              message['model'] === '<synthetic>'
+            )
+              continue
+            if (
+              typeof message['id'] !== 'string' ||
+              typeof event['requestId'] !== 'string'
+            )
+              continue
+            const usage = record(message['usage'])
+            const tokens =
+              count(usage['input_tokens']) +
+              count(usage['output_tokens']) +
+              count(usage['cache_creation_input_tokens']) +
+              count(usage['cache_read_input_tokens'])
+            const key = JSON.stringify([message['id'], event['requestId']])
+            const model = modelName(message['model'])
+            // Streaming/resumed snapshots may repeat with a larger final output count.
+            const prior = updates.get(key) ?? messages.get(key)
+            if (tokens > (prior?.tokens ?? -1))
+              updates.set(key, {
+                date: kstDateOf(ms),
+                ...(prior
+                  ? {
+                      tool: prior.tool,
+                      ...(prior.base ? { base: prior.base } : {}),
+                    }
+                  : attribute('claude-code', {
+                      marker: CLAUDE_ENTRYPOINTS.get(event['entrypoint']),
+                      session:
+                        typeof event['sessionId'] === 'string'
+                          ? sessions.claude.get(event['sessionId'])
+                          : undefined,
+                      owner,
+                    })),
+                model,
+                provider: inferProvider(model),
+                tokens,
+                input: count(usage['input_tokens']),
+                output: count(usage['output_tokens']),
+                cacheRead: count(usage['cache_read_input_tokens']),
+                cacheWrite: count(usage['cache_creation_input_tokens']),
+              })
+          }
+          return true
+        })
+        if (complete && optional)
+          for (const [key, row] of updates) messages.set(key, row)
       }
     }
     return { supported: true, rows: [...messages.values()] }

@@ -1,4 +1,5 @@
-import type { UsageRow } from '../aggregate'
+import { modelName } from '../aggregate'
+import type { SourceResult, UsageRow } from '../aggregate'
 import { WRAPPER_TOOLS } from '../tools'
 import type { Tool, WrapperTool } from '../tools'
 
@@ -81,4 +82,39 @@ export function withSiblingZeros(
 
 export function foldWrappers(rows: readonly UsageRow[]): UsageRow[] {
   return rows.map(({ base, ...row }) => (base ? { ...row, tool: base } : row))
+}
+
+export function withholdIncompleteAttribution(
+  sources: readonly {
+    readonly base: WrapperBase | undefined
+    readonly result: SourceResult
+  }[],
+) {
+  const tainted = new Set<Tool>()
+  for (const { base, result } of sources)
+    if (base && !result.supported)
+      for (const wrapper of WRAPPERS_OF[base]) tainted.add(wrapper)
+  const partialAgyDates = new Set<string>()
+  const results = sources.map(({ base, result }) => {
+    if (!base || !result.supported || !tainted.size) return result
+    const group = (row: UsageRow) =>
+      JSON.stringify([row.date, modelName(row.model)])
+    const withheld = new Set(
+      result.rows
+        .filter(
+          (row) => row.base === base && row.tokens > 0 && tainted.has(row.tool),
+        )
+        .map(group),
+    )
+    return {
+      ...result,
+      rows: result.rows.filter((row) => {
+        if (tainted.has(row.tool)) return false
+        if (row.tool !== base || !withheld.has(group(row))) return true
+        if (base === 'agy') partialAgyDates.add(row.date)
+        return false
+      }),
+    }
+  })
+  return { results, partialAgyDates }
 }

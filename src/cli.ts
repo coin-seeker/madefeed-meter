@@ -215,12 +215,16 @@ export async function runCli(
   if (!token) return
   let uploaded
   try {
-    uploaded = await uploadRun(api, token, {
-      deviceName,
-      rows: readerRows,
-      backfillRevision: backfill ? revision : undefined,
-      machineId: machine,
-    })
+    uploaded = await uploadRun(
+      { ...api, partialAgyDates: collected.partialAgyDates },
+      token,
+      {
+        deviceName,
+        rows: readerRows,
+        backfillRevision: backfill ? revision : undefined,
+        machineId: machine,
+      },
+    )
   } catch (error) {
     if (!(error instanceof DisconnectedError)) throw error
     await cleanDisconnected(session, {

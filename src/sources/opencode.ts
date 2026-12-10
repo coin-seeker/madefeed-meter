@@ -1,4 +1,5 @@
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { access, readFile, readdir, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import {
@@ -16,16 +17,11 @@ import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
 import { kstDateOf } from '../kst'
 import { databaseWorker } from './opencode-db'
 import type { DatabaseInput, DatabaseResult } from './opencode-db'
-import {
-  orderRoots,
-  usageFiles,
-  wrapperBases,
-  wrapperOpenCodeRoots,
-} from './wrapper-roots'
-import { isDirectory } from './orca-roots'
+import { orderRoots, wrapperBases, wrapperOpenCodeRoots } from './wrapper-roots'
+import type { Root } from './wrapper-roots'
+import { optionalRead, usageFiles } from './wrapper-files'
 import { wrapperSessions } from './wrapper-sessions'
 import type { WrapperSessions } from './wrapper-sessions'
-import type { WrapperTool } from '../tools'
 import { attribute } from './attribution'
 
 const failure = 'OpenCode 기록을 제한 시간 안에 읽지 못해 이번에는 빼고 올려요.'
@@ -58,17 +54,22 @@ async function databaseRows(input: DatabaseInput): Promise<DatabaseResult> {
 }
 
 async function legacyRows(
-  { dir: root, owner }: { readonly dir: string; readonly owner?: WrapperTool },
+  { dir: root, owner, optional }: Root,
   options: SourceOptions,
   sessions: WrapperSessions['opencode'],
 ) {
   const rows = new Map<string, UsageRow>()
   const storage = join(root, 'storage/message')
-  if (!(await (owner ? isDirectory(storage) : directory(storage)))) return rows
-  for await (const path of usageFiles(storage, owner)) {
-    if (!path.endsWith('.json') || (await stat(path)).mtimeMs < options.sinceMs)
-      continue
-    const data = record(parseJson(await readFile(path, 'utf8')))
+  if (!(await optionalRead(optional, () => directory(storage)))) return rows
+  for await (const path of usageFiles(storage, optional)) {
+    if (!path.endsWith('.json')) continue
+    const text = await optionalRead(optional, async () =>
+      (await stat(path)).mtimeMs >= options.sinceMs
+        ? readFile(path, 'utf8')
+        : undefined,
+    )
+    if (text === undefined) continue
+    const data = record(parseJson(text))
     const ms = timestamp(record(data['time'])['created'])
     if (
       !Number.isFinite(ms) ||
@@ -146,26 +147,36 @@ export async function readOpenCode(
     )
     const rows: UsageRow[] = []
     const seen = new Set<string>()
-    const uniqueRoots = new Map(
-      [...plain, ...owned, ...discovered].map((root) => [
-        resolve(root.dir),
-        root,
-      ]),
-    )
+    const uniqueRoots = new Map<string, Root>()
+    for (const root of [...plain, ...owned, ...discovered]) {
+      const key = resolve(root.dir)
+      if (!uniqueRoots.has(key)) uniqueRoots.set(key, root)
+    }
     for (const location of uniqueRoots.values()) {
-      const { dir: root, owner } = location
-      if (!root || !(await directory(root))) continue
+      const { dir: root, owner, optional } = location
+      if (!(await optionalRead(optional, () => directory(root)))) continue
       const legacy = await legacyRows(location, options, sessions)
-      const entries = await readdir(root, { withFileTypes: true })
+      const entries = await optionalRead(optional, () =>
+        readdir(root, { withFileTypes: true }),
+      )
+      if (!entries) continue
       const names = entries
         .filter((entry) => entry.isFile())
         .map((entry) => entry.name)
       const db = names.includes('opencode.db')
         ? 'opencode.db'
         : names.filter((name) => /^opencode-.*\.db$/.test(name)).sort()[0]
-      if (db) {
+      const dbPath = db ? join(root, db) : undefined
+      if (
+        dbPath &&
+        (!optional ||
+          (await optionalRead(true, async () => {
+            await access(dbPath, constants.R_OK)
+            return true
+          })))
+      ) {
         const result = await databaseRows({
-          path: join(root, db),
+          path: dbPath,
           sinceMs: options.sinceMs,
           legacyIds: [...legacy.keys()],
           excludedIds: [...seen],

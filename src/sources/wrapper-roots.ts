@@ -1,7 +1,6 @@
-import { access, readdir, realpath } from 'node:fs/promises'
+import { access, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { basename, isAbsolute, join, relative, sep } from 'node:path'
-import { files } from '../aggregate'
 import type { SourceOptions } from '../aggregate'
 import type { WrapperTool } from '../tools'
 import {
@@ -17,7 +16,11 @@ import {
 } from './orca-roots'
 import { t3Homes, t3StateDirs } from './t3-roots'
 
-type Root = { readonly dir: string; readonly owner?: WrapperTool }
+export type Root = {
+  readonly dir: string
+  readonly owner?: WrapperTool
+  readonly optional: boolean
+}
 type OwnedRoot = { readonly dir: string; readonly owner: WrapperTool }
 
 export function aoDataDir({ home, env }: SourceOptions) {
@@ -172,23 +175,27 @@ export async function wrapperCodexHomes(options: SourceOptions) {
 }
 
 export async function wrapperOpenCodeRoots(options: SourceOptions) {
-  return ownedRoots(
+  const { plain, owned } = await orderRoots(
     await orcaOpenCodeRoots(options),
     await wrapperBases(options),
+    true,
   )
+  return [...plain, ...owned]
 }
 
 export async function orderRoots(
   dirs: readonly string[],
   bases: readonly OwnedRoot[],
+  discovered = false,
 ) {
   const plain: Root[] = []
-  const owned: OwnedRoot[] = []
+  const owned: Root[] = []
   for (const dir of new Set(dirs.filter(Boolean))) {
     const owner = await ownerOf(dir, bases)
-    if (owner) {
-      if (await readable(dir)) owned.push({ dir, owner })
-    } else plain.push({ dir })
+    const optional = discovered || owner !== undefined
+    if (optional && !(await readable(dir))) continue
+    if (owner) owned.push({ dir, owner, optional })
+    else plain.push({ dir, optional })
   }
   return { plain, owned }
 }
@@ -215,39 +222,15 @@ export async function agentRoots(
   const discovered = await homeCandidates(options, agent, bases)
   const owned = discovered.map(sourceDir)
   const t3 = (await t3Homes(options))[agent].map(sourceDir)
-  const extra = await orderRoots(t3, bases)
+  const extra = await orderRoots(t3, bases, true)
   // Re-evaluate Claude projects themselves: launchers may link them back to the plain home.
-  const auto = await orderRoots(owned, bases)
-  const autoPlain = []
-  for (const root of auto.plain)
-    if (await readable(root.dir)) autoPlain.push(root)
+  const auto = await orderRoots(owned, bases, true)
   return [
     ...explicit.plain,
-    ...autoPlain,
+    ...auto.plain,
     ...explicit.owned,
     ...auto.owned,
     ...extra.owned,
     ...extra.plain,
   ]
-}
-
-export async function* usageFiles(
-  root: string,
-  owner?: WrapperTool,
-): AsyncGenerator<string> {
-  if (!owner) {
-    yield* files(root)
-    return
-  }
-  const entries = await readdir(root, { withFileTypes: true }).catch(
-    (error: unknown) => {
-      if (unavailable(error)) return []
-      throw error
-    },
-  )
-  for (const entry of entries) {
-    const path = join(root, entry.name)
-    if (entry.isDirectory()) yield* usageFiles(path, owner)
-    else if (entry.isFile()) yield path
-  }
 }

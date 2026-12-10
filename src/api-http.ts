@@ -5,6 +5,7 @@ export type Api = {
   readonly url: string
   readonly fetch: typeof fetch
   readonly sleep?: (ms: number) => Promise<void>
+  readonly partialAgyDates?: ReadonlySet<string>
 }
 
 export class ApiError extends MeterError {
