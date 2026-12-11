@@ -96,7 +96,7 @@ it('dry-run never calls injected fetch and prints the exact upload body without 
   expect(calls).toBe(0)
   expect(JSON.parse(output.join(''))).toEqual({
     deviceName: expect.any(String),
-    cliVersion: '0.12.0',
+    cliVersion: '0.13.0',
     rows: [],
   })
 })

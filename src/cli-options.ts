@@ -16,7 +16,7 @@ export type Runtime = AutoRuntime & {
   readonly zstd?: Decompressor | null
 }
 
-export const VERSION = '0.12.0'
+export const VERSION = '0.13.0'
 export const help = helpText(VERSION)
 
 export function cliOptions(args: readonly string[]) {
