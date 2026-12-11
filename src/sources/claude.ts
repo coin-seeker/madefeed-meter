@@ -67,7 +67,11 @@ export async function readClaude(
               count(usage['cache_creation_input_tokens']) +
               count(usage['cache_read_input_tokens'])
             const key = JSON.stringify([message['id'], event['requestId']])
-            const model = modelName(message['model'])
+            const model = modelName(
+              usage['speed'] === 'fast' && typeof message['model'] === 'string'
+                ? `${message['model']}-fast`
+                : message['model'],
+            )
             // Streaming/resumed snapshots may repeat with a larger final output count.
             const prior = updates.get(key) ?? messages.get(key)
             if (tokens > (prior?.tokens ?? -1))
