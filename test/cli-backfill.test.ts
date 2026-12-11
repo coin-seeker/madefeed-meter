@@ -418,3 +418,62 @@ it('preserves the completed marker through automatic upload preference changes',
     auto: 'off',
   })
 })
+
+const priorityRollout = (ms: number, tokens: number) => {
+  const [meta, turn, count] = rollout('fast', ms, tokens)
+  return [
+    meta,
+    {
+      type: 'event_msg',
+      payload: {
+        type: 'thread_settings_applied',
+        thread_settings: { service_tier: 'priority' },
+      },
+    },
+    turn,
+    count,
+  ]
+}
+const codexRows = (bodies: readonly unknown[]) =>
+  bodies.flatMap((body) =>
+    (body as { rows: UsageRow[] }).rows
+      .filter((row) => row.tool === 'codex')
+      .map(({ model, tokens }) => ({ model, tokens })),
+  )
+
+it('reports fast usage under its base model in a run that carries a backfill', async () => {
+  // Given a first connection: the server keeps the larger stored row.
+  const { runtime, home, bodies } = await cliFixture()
+  await jsonl(
+    join(home, '.codex/sessions/rollout-fast.jsonl'),
+    priorityRollout(Date.parse('2026-11-16T00:00:00Z'), 100),
+  )
+  // When
+  await runCli(['login', '--url', config.url, '--no-auto', '--json'], runtime)
+  // Then
+  expect(bodies).toMatchObject([{ backfill: true }])
+  expect(codexRows(bodies)).toEqual([{ model: 'gpt-test', tokens: 100 }])
+})
+
+it('splits fast usage and zeroes its base model in an ordinary upload', async () => {
+  // Given a device that finished its backfill.
+  const { runtime, home, bodies } = await cliFixture()
+  await saveConfig(home, {
+    ...config,
+    backfill: 'done',
+    backfillRevision: BACKFILL_REVISION,
+  })
+  await jsonl(
+    join(home, '.codex/sessions/rollout-fast.jsonl'),
+    priorityRollout(Date.parse('2026-11-16T00:00:00Z'), 100),
+  )
+  // When
+  await runCli(['upload', '--no-auto'], runtime)
+  // Then
+  expect(bodies).toHaveLength(1)
+  expect(bodies[0]).not.toHaveProperty('backfill')
+  expect(codexRows(bodies)).toEqual([
+    { model: 'gpt-test', tokens: 0 },
+    { model: 'gpt-test-fast', tokens: 100 },
+  ])
+})

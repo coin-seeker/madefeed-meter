@@ -98,14 +98,19 @@ export function withholdIncompleteAttribution(
   const withheldRows: UsageRow[] = []
   const results = sources.map(({ base, result }) => {
     if (!base || !result.supported || !tainted.size) return result
-    const group = (row: UsageRow) =>
-      JSON.stringify([row.date, modelName(row.model)])
+    const group = (row: UsageRow, model = row.model) =>
+      JSON.stringify([row.date, modelName(model)])
     const withheld = new Set(
       result.rows
         .filter(
           (row) => row.base === base && row.tokens > 0 && tainted.has(row.tool),
         )
-        .map(group),
+        // A withheld fast row also keeps its base model's zero row from clearing the server.
+        .flatMap((row) =>
+          row.speedBase === undefined
+            ? [group(row)]
+            : [group(row), group(row, row.speedBase)],
+        ),
     )
     return {
       ...result,

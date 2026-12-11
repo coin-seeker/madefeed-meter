@@ -3,6 +3,7 @@ import type { UsageRow } from './aggregate'
 import { uploadUsage } from './api'
 import type { Api, UploadResult } from './api'
 import { foldWrappers, isWrapperBase } from './sources/attribution'
+import { foldSpeed } from './sources/speed'
 import { WRAPPER_TOOLS } from './tools'
 
 const launchers = new Set<string>(WRAPPER_TOOLS)
@@ -44,7 +45,12 @@ export async function uploadRun(
   readonly result: UploadResult
   readonly backfillDone: boolean
 }> {
-  const { deviceName, rows, withheldRows, machineId, backfillRevision } = input
+  const { deviceName, machineId, backfillRevision } = input
+  const unsplit = backfillRevision !== undefined
+  const rows = unsplit ? foldSpeed(input.rows) : input.rows
+  const withheldRows = unsplit
+    ? foldSpeed(input.withheldRows)
+    : input.withheldRows
   const send = (batch: readonly UsageRow[], revision?: number) =>
     uploadUsage(api, token, {
       ...payload(deviceName, batch),

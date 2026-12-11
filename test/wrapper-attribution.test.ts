@@ -360,3 +360,35 @@ it.each(['valid', 'missing row', 'unreadable', 'absent'])(
       )
     }),
 )
+
+it('does not clear the base model of a withheld launcher fast row', () =>
+  inHome(async (home) => {
+    // Given OpenCode cannot be read, so Orca usage is withheld.
+    const corrupt = join(home, '.local/share/opencode/opencode.db')
+    await mkdir(dirname(corrupt), { recursive: true })
+    await writeFile(corrupt, 'not sqlite')
+    const [meta, turn, count] = rollout('orca', ms, 40, 'orca_desktop')
+    await jsonl(join(home, '.codex/sessions/rollout-orca.jsonl'), [
+      meta,
+      {
+        type: 'event_msg',
+        payload: {
+          type: 'thread_settings_applied',
+          thread_settings: { service_tier: 'priority' },
+        },
+      },
+      turn,
+      count,
+    ])
+    // When
+    const result = await readSources({ home, sinceMs: 0 })
+    // Then neither the fast row nor a zero for its base model is uploaded.
+    const rows = result.results.flatMap((source) => source.rows)
+    expect(rows.filter(({ model }) => model.startsWith('gpt-test'))).toEqual([])
+    expect(
+      result.withheldRows.some(
+        ({ tool, model, tokens }) =>
+          tool === 'orca' && model === 'gpt-test-fast' && tokens === 40,
+      ),
+    ).toBe(true)
+  }))

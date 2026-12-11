@@ -163,3 +163,19 @@ it('keeps the base model when the suffixed name is too long to upload', async ()
   // Then
   expect(rows).toEqual([row(model, 100)])
 })
+
+it.each(['gpt-test-fast', 'gpt-test-ultrafast'])(
+  'does not suffix %s a second time under the priority tier',
+  async (model) => {
+    // Given
+    const events = [
+      settings({ service_tier: 'priority' }),
+      turn(model),
+      usage(100),
+    ]
+    // When
+    const rows = await readRows(events)
+    // Then
+    expect(rows).toEqual([row(model, 100)])
+  },
+)
