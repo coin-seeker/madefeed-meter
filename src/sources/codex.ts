@@ -125,7 +125,9 @@ export async function readCodex(
       const complete = await optionalRead(optional, async () => {
         let scope = attribute('codex', { owner })
         let seenMeta = false
+        let rawModel: unknown
         let model = 'unknown'
+        let tier = 'default'
         let provider = 'unknown'
         let previous = 0
         let previousUsage: Record<string, unknown> = {}
@@ -133,7 +135,8 @@ export async function readCodex(
           if (
             !line.includes('"turn_context"') &&
             !line.includes('"token_count"') &&
-            !line.includes('"session_meta"')
+            !line.includes('"session_meta"') &&
+            !line.includes('"thread_settings_applied"')
           )
             continue
           const event = record(parseJson(line))
@@ -158,11 +161,17 @@ export async function readCodex(
             continue
           }
           if (event['type'] === 'turn_context') {
-            model = modelName(data['model'])
+            rawModel = data['model']
+            model = modelName(rawModel)
             continue
           }
-          if (event['type'] !== 'event_msg' || data['type'] !== 'token_count')
+          if (event['type'] !== 'event_msg') continue
+          if (data['type'] === 'thread_settings_applied') {
+            const serviceTier = record(data['thread_settings'])['service_tier']
+            tier = typeof serviceTier === 'string' ? serviceTier : 'default'
             continue
+          }
+          if (data['type'] !== 'token_count') continue
           const info = record(data['info'])
           const cumulative = record(info['total_token_usage'])
           const total = cumulative['total_tokens']
@@ -208,7 +217,10 @@ export async function readCodex(
             rows.push({
               date: kstDateOf(ms),
               ...scope,
-              model,
+              model:
+                tier === 'priority' && typeof rawModel === 'string'
+                  ? modelName(`${rawModel}-fast`)
+                  : model,
               provider,
               tokens: delta,
               ...(reported
