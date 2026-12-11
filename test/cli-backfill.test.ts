@@ -477,3 +477,19 @@ it('splits fast usage and zeroes its base model in an ordinary upload', async ()
     { model: 'gpt-test-fast', tokens: 100 },
   ])
 })
+
+it('keeps fast usage unsplit while the device still owes a backfill', async () => {
+  // Given revision 5 is done and this runtime cannot read zstd, so no backfill runs yet.
+  const { runtime, home, bodies } = await cliFixture()
+  await saveConfig(home, { ...config, backfill: 'done', backfillRevision: 5 })
+  await jsonl(
+    join(home, '.codex/sessions/rollout-fast.jsonl'),
+    priorityRollout(Date.parse('2026-11-16T00:00:00Z'), 100),
+  )
+  // When
+  await runCli(['upload', '--no-auto'], runtime)
+  // Then the later backfill finds no -fast row beside the base total.
+  expect(bodies).toHaveLength(1)
+  expect(bodies[0]).not.toHaveProperty('backfill')
+  expect(codexRows(bodies)).toEqual([{ model: 'gpt-test', tokens: 100 }])
+})

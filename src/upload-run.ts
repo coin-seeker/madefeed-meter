@@ -35,6 +35,8 @@ type UploadRun = {
   readonly withheldRows: readonly UsageRow[]
   readonly machineId: string | undefined
   readonly backfillRevision: number | undefined
+  /** Report fast usage under its base model (see foldSpeed). */
+  readonly unsplit: boolean
 }
 
 export async function uploadRun(
@@ -46,7 +48,7 @@ export async function uploadRun(
   readonly backfillDone: boolean
 }> {
   const { deviceName, machineId, backfillRevision } = input
-  const unsplit = backfillRevision !== undefined
+  const unsplit = input.unsplit || backfillRevision !== undefined
   const rows = unsplit ? foldSpeed(input.rows) : input.rows
   const withheldRows = unsplit
     ? foldSpeed(input.withheldRows)

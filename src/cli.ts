@@ -223,6 +223,9 @@ export async function runCli(
         rows: readerRows,
         withheldRows: collected.withheldRows.filter((row) => row.date <= today),
         backfillRevision: backfill ? revision : undefined,
+        // Until this device finished the current backfill, a later backfill
+        // would keep a split day's base total beside its -fast row.
+        unsplit: done < BACKFILL_REVISION,
         machineId: machine,
       },
     )
