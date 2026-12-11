@@ -44,6 +44,8 @@ npx @the-seeker/madefeed@latest
 
 0.12.0부터 Orca, T3 Code, CCS, Claude Code Router, cmux, Agent Orchestrator, Cockpit Tools를 거친 사용량은 확인할 수 있으면 런처 이름으로 표시해요. 다섯 런처(CCS부터 Cockpit Tools까지)의 별도 home도 처음으로 읽어요. 재합산 revision은 6 그대로라 이미 재합산을 마쳤다면 일반 조회 기간만 다시 올려요. 최신 CLI를 한 번 실행해 자동 전송 복사본을 갱신해 주세요.
 
+0.13.0부터 Codex 우선 처리(priority)와 Claude Code 빠른 모드 사용량은 모델 이름 뒤에 `-fast`를 붙여 따로 올려요.
+
 0.10.0은 Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness를 추가해요. 기록된 제공사가 없으면 모델 이름으로 GLM·DeepSeek·Qwen·Kimi·Muse 등의 제공사를 추정해요. 기존 기기도 지난 30일을 한 번 다시 합산해요(revision 5). 새 도구 중 하나라도 읽지 못하면 revision 4까지만 완료해 나중에 다시 시도할 수 있어요. `npx @the-seeker/madefeed@latest`를 한 번 실행해 재합산하고 자동 전송 복사본도 갱신해 주세요.
 
 ## 자동 전송
