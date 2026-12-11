@@ -84,7 +84,11 @@ it.each([
   // When
   const rows = await readRows(events)
   // Then
-  expect(rows).toEqual([row(model, 100)])
+  expect(rows).toEqual(
+    model === 'gpt-test'
+      ? [row(model, 100)]
+      : [row('gpt-test', 0), row(model, 100)],
+  )
 })
 
 it.each(['.jsonl', '.jsonl.zst'])(
@@ -117,7 +121,11 @@ it('keeps the model unknown until the first turn even with a priority snapshot',
   // When
   const rows = await readRows(events)
   // Then
-  expect(rows).toEqual([row('gpt-test-fast', 80), row('unknown', 20)])
+  expect(rows).toEqual([
+    row('gpt-test', 0),
+    row('gpt-test-fast', 80),
+    row('unknown', 20),
+  ])
 })
 
 it('validates the suffixed raw model rather than suffixing the unknown fallback', async () => {
@@ -131,4 +139,27 @@ it('validates the suffixed raw model rather than suffixing the unknown fallback'
   const rows = await readRows(events)
   // Then
   expect(rows).toEqual([row('unknown', 100)])
+})
+
+it('reports the base model with zero tokens on a day that was all priority', async () => {
+  // Given an older CLI uploaded this day's usage under the base model.
+  const events = [settings({ service_tier: 'priority' }), turn(), usage(100)]
+  // When
+  const rows = await readRows(events)
+  // Then the base-model row is replaced by zero instead of staying beside -fast.
+  expect(rows).toContainEqual(row('gpt-test', 0))
+})
+
+it('keeps the base model when the suffixed name is too long to upload', async () => {
+  // Given a valid 80-character model under the priority tier.
+  const model = `gpt-${'x'.repeat(76)}`
+  const events = [
+    settings({ service_tier: 'priority' }),
+    turn(model),
+    usage(100),
+  ]
+  // When
+  const rows = await readRows(events)
+  // Then
+  expect(rows).toEqual([row(model, 100)])
 })

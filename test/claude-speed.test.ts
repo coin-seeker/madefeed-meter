@@ -84,6 +84,13 @@ it('keeps only the larger fast snapshot when message and request IDs match', asy
     {
       date: '2026-11-15',
       tool: 'claude-code',
+      model: 'claude-opus-4-6',
+      provider: 'anthropic',
+      tokens: 0,
+    },
+    {
+      date: '2026-11-15',
+      tool: 'claude-code',
       model: 'claude-opus-4-6-fast',
       provider: 'anthropic',
       tokens: 19,

@@ -15,6 +15,7 @@ import { agentRoots } from './wrapper-roots'
 import { optionalRead, usageFiles } from './wrapper-files'
 import { wrapperSessions } from './wrapper-sessions'
 import { attribute, CLAUDE_ENTRYPOINTS } from './attribution'
+import { fastName, withBaseZeros } from './speed'
 import { inferProvider } from './vendor'
 
 export async function readClaude(
@@ -67,11 +68,10 @@ export async function readClaude(
               count(usage['cache_creation_input_tokens']) +
               count(usage['cache_read_input_tokens'])
             const key = JSON.stringify([message['id'], event['requestId']])
-            const model = modelName(
-              usage['speed'] === 'fast' && typeof message['model'] === 'string'
-                ? `${message['model']}-fast`
-                : message['model'],
-            )
+            const base = modelName(message['model'])
+            const fast =
+              usage['speed'] === 'fast' ? fastName(message['model']) : undefined
+            const model = fast ?? base
             // Streaming/resumed snapshots may repeat with a larger final output count.
             const prior = updates.get(key) ?? messages.get(key)
             if (tokens > (prior?.tokens ?? -1))
@@ -91,6 +91,7 @@ export async function readClaude(
                       owner,
                     })),
                 model,
+                ...(fast ? { speedBase: base } : {}),
                 provider: inferProvider(model),
                 tokens,
                 input: count(usage['input_tokens']),
@@ -105,7 +106,7 @@ export async function readClaude(
           for (const [key, row] of updates) messages.set(key, row)
       }
     }
-    return { supported: true, rows: [...messages.values()] }
+    return { supported: true, rows: withBaseZeros([...messages.values()]) }
   } catch (error) {
     return unsupported(
       error,

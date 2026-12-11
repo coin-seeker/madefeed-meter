@@ -21,6 +21,8 @@ export type UsageRow = {
   readonly reasoning?: number
   /** The agent a launcher row came from. Never uploaded: aggregate() drops it. */
   readonly base?: Tool
+  /** The base model of a `-fast` row. Never uploaded: aggregate() drops it. */
+  readonly speedBase?: string
 }
 export type SourceOptions = {
   readonly home: string

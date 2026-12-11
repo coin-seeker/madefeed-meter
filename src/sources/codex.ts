@@ -20,6 +20,7 @@ import { agentRoots } from './wrapper-roots'
 import { optionalRead, usageFiles } from './wrapper-files'
 import { wrapperSessions } from './wrapper-sessions'
 import { attribute, CODEX_ORIGINATORS } from './attribution'
+import { fastName, withBaseZeros } from './speed'
 import type { WrapperTool } from '../tools'
 
 export async function* rolloutLines(
@@ -213,14 +214,13 @@ export async function readCodex(
           previous = total
           previousUsage = cumulative
           const ms = timestamp(event['timestamp'])
+          const fast = tier === 'priority' ? fastName(rawModel) : undefined
           if (Number.isFinite(ms) && ms >= options.sinceMs && delta > 0)
             rows.push({
               date: kstDateOf(ms),
               ...scope,
-              model:
-                tier === 'priority' && typeof rawModel === 'string'
-                  ? modelName(`${rawModel}-fast`)
-                  : model,
+              model: fast ?? model,
+              ...(fast ? { speedBase: model } : {}),
               provider,
               tokens: delta,
               ...(reported
@@ -232,7 +232,7 @@ export async function readCodex(
       })
       if (!complete) rows.length = fileStart
     }
-    return { supported: true, rows }
+    return { supported: true, rows: withBaseZeros(rows) }
   } catch (error) {
     if (error instanceof ZstdUnavailableError)
       return { supported: false, rows: [], reason: error.message }
