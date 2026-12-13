@@ -22,6 +22,15 @@ export const BASE_TOOLS = [
   'copilot',
   'zcode',
   'dsh',
+  'muse',
+  'gjc',
+  'kimchi',
+  'mimo',
+  'junie',
+  'vibe',
+  'roo',
+  'aside',
+  'devin',
 ] as const
 
 /** Launchers that run those agents; usage run through one is counted as it. */
