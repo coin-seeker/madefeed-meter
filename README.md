@@ -46,6 +46,8 @@ npx @the-seeker/madefeed@latest
 
 0.13.0부터 Codex 우선 처리(priority)와 Claude Code 빠른 모드 사용량은 모델 이름 뒤에 `-fast`를 붙여 따로 올려요.
 
+0.14.0은 도구 9종과 Grok Build v2 기록을 추가로 읽어요. `npx @the-seeker/madefeed@latest`를 한 번 실행하면 자동 전송 복사본도 갱신해요. 이미 revision 6을 마친 기기는 지난 30일을 다시 합산하지 않고 일반 조회 기간(기본 14일, `--days`로 최대 35일)만 읽어요.
+
 0.10.0은 Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness를 추가해요. 기록된 제공사가 없으면 모델 이름으로 GLM·DeepSeek·Qwen·Kimi·Muse 등의 제공사를 추정해요. 기존 기기도 지난 30일을 한 번 다시 합산해요(revision 5). 새 도구 중 하나라도 읽지 못하면 revision 4까지만 완료해 나중에 다시 시도할 수 있어요. `npx @the-seeker/madefeed@latest`를 한 번 실행해 재합산하고 자동 전송 복사본도 갱신해 주세요.
 
 ## 자동 전송
@@ -61,6 +63,8 @@ npx @the-seeker/madefeed@latest
 `npx @the-seeker/madefeed@latest auto off`로 끄고, `npx @the-seeker/madefeed@latest auto on`으로 다시 켤 수 있어요. `--no-auto` 또는 `MADEFEED_NO_AUTO=1`은 이번 실행의 등록·갱신만 건너뛰며, 이미 등록한 작업을 끄지는 않아요. `--dry-run`도 등록하지 않아요. 예약 실행에는 `--scheduled`가 붙고, 연결 정보가 없으면 로그인 없이 건너뛰어요. 등록에 실패해도 `npx @the-seeker/madefeed@latest upload`로 직접 올릴 수 있어요.
 
 설치할 때 설정한 `OPENCODE_DATA_DIR`, `XDG_DATA_HOME`, `GEMINI_DATA_DIR`, `MADEFEED_URL`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `OMO_CODING_AGENT_DIR`, `OMO_CODING_AGENT_SESSION_DIR`, `ANTIGRAVITY_DATA_DIR`, `HERMES_HOME`, `GROK_HOME`, `AMP_DATA_DIR`, `DROID_SESSIONS_DIR`, `CODEBUFF_DATA_DIR`, `CLINE_DATA_DIR`, `XDG_CONFIG_HOME`, `GOOSE_PATH_ROOT`, `OPENCLAW_DIR`, `KILO_DATA_DIR`, `KIMI_DATA_DIR`, `QWEN_DATA_DIR`, `COPILOT_HOME`, `ZCODE_HOME`, `DSH_HOME`, `ORCA_USER_DATA_PATH`, `T3CODE_HOME`은 예약 작업에도 전달해요.
+
+0.14.0부터 `GJC_CODING_AGENT_DIR`, `GJC_CONFIG_DIR`, `PI_CONFIG_DIR`, `KIMCHI_CODING_AGENT_DIR`, `MIMOCODE_DATA_DIR`, `JUNIE_HOME`, `VIBE_HOME`, `ROO_DATA_DIR`, `ASIDE_HOME`, `DEVIN_CLI_HOME`, `APPDATA`도 예약 작업에 전달해요.
 
 ## 연결 끊기와 정리
 
@@ -78,6 +82,10 @@ npx @the-seeker/madefeed@latest
 `--dry-run`은 컴퓨터 식별값을 읽거나 네트워크에 접속하지 않고, 기기 이름과 사용량을 보여줘요. 표에 모델 제공사 열이 나오고 JSON에서 토큰 구성을 확인할 수 있어요. 실제 연결·전송 때에는 컴퓨터 식별값 해시가 추가돼요.
 
 ## 읽는 곳
+
+0.14.0부터 Muse Code, Gajae Code, Kimchi Coding, MiMo Code, Junie, Mistral Vibe, Roo Code, Aside, Devin CLI를 더해 총 31개 도구를 읽어요. Muse Code는 자체 로컬 세션을 읽어요. Mistral Vibe는 세션 시작일에 사용량을 합산해요. Aside와 Devin CLI는 로컬 데이터베이스와 세션 로그에서 같은 응답이나 요청으로 확인한 기록을 한 번만 세요.
+
+Grok Build v2는 `~/.grok/agent-host/sessions/<id>/usage.json`의 턴별 사용량을 읽어요. 아래 기존 형식과 같은 턴을 확인하면 v2만 세고 기존 형식에만 있는 턴도 포함해요. `GROK_HOME`은 두 형식 모두에 적용돼요.
 
 Claude Code, Codex, OpenCode, Gemini CLI, Pi, oh-my-pi, OmO, Antigravity, Hermes, Grok Build, Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness의 로컬 사용 기록을 읽기 전용으로 읽어요. Antigravity는 CLI와 IDE의 대화 기록 데이터베이스(`.db`)를 읽고, 암호화된 `.pb` 파일은 읽지 않아요. Antigravity 안에서 쓴 Gemini 모델 사용량은 Antigravity로 세요. CLI 형식은 공개되지 않아 바뀌면 읽을 수 없는 값을 추측해 세지 않아요. Hermes는 `~/.hermes/state.db`와 프로필의 `state.db`에서 모델별 토큰 기록을 읽어요. 여러 날에 걸친 세션은 같은 폴더의 `logs/agent.log` 호출 기록으로 날짜를 나눠요. 호출 기록이 없으면 처음 쓴 날짜로 세고, 기록이 일부만 남아 날짜를 알 수 없는 사용량은 세지 않아요. Grok Build는 `~/.grok/sessions` 아래 `updates.jsonl`을 읽으며, `GROK_HOME`으로 루트를 바꿀 수 있어요. Cursor는 아직 지원하지 않아요.
 

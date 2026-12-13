@@ -21,6 +21,15 @@ import { readZcode } from './zcode'
 import { readOpenClaw } from './openclaw'
 import { readCopilot } from './copilot'
 import { readDsh } from './dsh'
+import { readMuse } from './muse'
+import { readGjc } from './gjc'
+import { readKimchi } from './kimchi'
+import { readMimo } from './mimo'
+import { readJunie } from './junie'
+import { readVibe } from './vibe'
+import { readRoo } from './roo'
+import { readAside } from './aside'
+import { readDevin } from './devin'
 import { withholdIncompleteAttribution, withSiblingZeros } from './attribution'
 import { presentWrappers } from './wrapper-roots'
 import { wrapperSessions } from './wrapper-sessions'
@@ -53,6 +62,15 @@ export const sourceReaders = [
   readHermes,
   readGrok,
   ...newSourceReaders,
+  readMuse,
+  readGjc,
+  readKimchi,
+  readMimo,
+  readJunie,
+  readVibe,
+  readRoo,
+  readAside,
+  readDevin,
 ] as const
 
 export async function readSources(options: SourceOptions) {

@@ -33,8 +33,8 @@ async function homeFor(source: string) {
   return home
 }
 describe('usage readers', () => {
-  it('registers all 22 local usage readers', () => {
-    expect(sourceReaders).toHaveLength(22)
+  it('registers all 31 local usage readers', () => {
+    expect(sourceReaders).toHaveLength(31)
   })
   it('keeps the winning Claude snapshot parts and infers a non-Claude provider', async () => {
     // Given
