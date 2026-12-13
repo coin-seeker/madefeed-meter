@@ -15,7 +15,10 @@ const editors = [
   'VSCodium',
 ] as const
 
-function defaults(options: SourceOptions): string[] {
+export function editorStorage(
+  options: SourceOptions,
+  extension: string,
+): string[] {
   const env = options.env ?? {}
   const bases = [
     join(options.home, 'Library/Application Support'),
@@ -23,21 +26,21 @@ function defaults(options: SourceOptions): string[] {
     env['APPDATA']?.trim() ||
       join(env['USERPROFILE']?.trim() || options.home, 'AppData/Roaming'),
   ]
-  return [
-    join(options.home, '.cline'),
-    ...bases.flatMap((base) =>
-      editors.map((editor) =>
-        join(base, editor, 'User/globalStorage/saoudrizwan.claude-dev'),
-      ),
+  return bases.flatMap((base) =>
+    editors.map((editor) =>
+      join(base, editor, 'User/globalStorage', extension),
     ),
-  ]
+  )
 }
 
 export async function readCline(options: SourceOptions): Promise<SourceResult> {
   try {
     const roots = await listRoots(
       options.env?.['CLINE_DATA_DIR'],
-      defaults(options),
+      [
+        join(options.home, '.cline'),
+        ...editorStorage(options, 'saoudrizwan.claude-dev'),
+      ],
       options.home,
     )
     const seen = new Set<string>()
