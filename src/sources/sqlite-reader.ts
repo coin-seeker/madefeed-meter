@@ -19,7 +19,7 @@ export type SqliteReaderResult =
   | { readonly totals: readonly SqliteTotal[] }
   | { readonly error: true }
 type Reader = {
-  readonly tool: 'goose' | 'kilo' | 'zcode'
+  readonly tool: 'goose' | 'kilo' | 'zcode' | 'mimo'
   readonly label: string
   readonly paths: () => Promise<readonly string[]>
   readonly worker: (input: SqliteReaderInput) => SqliteReaderResult
