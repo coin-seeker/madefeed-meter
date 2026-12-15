@@ -108,7 +108,7 @@ it('reads OmO JSONC, desktop and senpi children using absolute main header cwd o
   const cwd = join(options.home, 'project')
   await textFile(
     join(options.home, '.omo/agent/settings.jsonc'),
-    '\uFEFF{ // line\n "url":"https://example.com/*keep*/", "quote":"\\\"//keep", /* block */ "sessionDir":"~/flat", "list":[1,], }',
+    '\uFEFF{ // line\n "url":"https://example.com/*keep*/", "quote":"\\"//keep", /* block */ "sessionDir":"~/flat", "list":[1,], }',
   )
   await session(join(options.home, 'flat/a.jsonl'), [
     { type: 'session', cwd, id: 'main' },
