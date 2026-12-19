@@ -32,7 +32,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
-    "@types/node": "^22.18.0",
+    "@types/node": "^22.20.8",
     "esbuild": "0.28.2",
     "tsrs": "0.24.0-ts7.1.0-beta",
     "vitest": "5.1.2"
