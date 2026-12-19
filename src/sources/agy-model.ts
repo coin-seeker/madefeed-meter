@@ -97,7 +97,10 @@ export function antigravityModels() {
   const nameFromId = (id: number) =>
     ids[id] ??
     (id >= 1000 ? `model_placeholder_m${id - 1000}` : `antigravity-model-${id}`)
-  const fromId = (id: number | undefined, names: ReadonlyMap<number, string>) =>
+  const fromId = (
+    id: number | undefined,
+    names: ReadonlyMap<number, string>,
+  ) =>
     id === undefined ? undefined : normalize(names.get(id) ?? nameFromId(id))
   const rowModel = (
     text: string | undefined,
