@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PassThrough, type Readable } from 'node:stream'
 import { zstdCompressSync } from 'node:zlib'
 import { readDsh } from '../src/sources/dsh'
 import { dshHeader, dshRoute, dshUsage, jsonl, ms } from './t10-fixtures'
@@ -82,6 +83,30 @@ it('retains complete records before a truncated trailing zstd frame', async () =
   const result = await read()
   // Then
   expect(result.rows).toEqual([expected])
+})
+it('rejects a decoder failure after the writable side finishes', async () => {
+  // Given a decoder that finishes writes before flushing, like Node zstd.
+  await jsonl(path('session.jsonl.zstd'), [dshHeader, dshRoute, dshUsage()])
+  const decoder = new PassThrough({
+    final(done) {
+      done()
+    },
+    flush(done) {
+      this.once('flushError', () => done(new Error('decoder failure')))
+    },
+  })
+  decoder.once('pipe', (source: Readable) => {
+    source.once('close', () => setImmediate(() => decoder.emit('flushError')))
+  })
+  // When
+  const result = await readDsh({
+    home,
+    sinceMs: 0,
+    env: {},
+    zstd: () => decoder,
+  })
+  // Then
+  expect(result.supported).toBe(false)
 })
 it('returns the fixed unsupported reason when zstd is unavailable', async () => {
   // Given

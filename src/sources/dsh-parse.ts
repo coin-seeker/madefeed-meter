@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs'
 import { basename, dirname } from 'node:path'
+import { Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { StringDecoder } from 'node:string_decoder'
 import {
@@ -180,23 +181,25 @@ export async function dshSession(
     return fold.finish()
   }
   if (!zstd) return []
-  const stream = zstd(),
-    decoder = new StringDecoder('utf8')
+  const decoder = new StringDecoder('utf8')
   let tail = '',
     complete = 0
-  // Consume decoded data before a trailing frame error destroys the stream.
-  stream.on('data', (chunk: Buffer) => {
-    tail += decoder.write(chunk)
-    let end = tail.indexOf('\n')
-    while (end >= 0) {
-      fold.accept(tail.slice(0, end))
-      complete++
-      tail = tail.slice(end + 1)
-      end = tail.indexOf('\n')
-    }
+  // Zstd can finish writes before its final read reports a truncated frame.
+  const lines = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      tail += decoder.write(chunk)
+      let end = tail.indexOf('\n')
+      while (end >= 0) {
+        fold.accept(tail.slice(0, end))
+        complete++
+        tail = tail.slice(end + 1)
+        end = tail.indexOf('\n')
+      }
+      done()
+    },
   })
   try {
-    await pipeline(createReadStream(path), stream)
+    await pipeline(createReadStream(path), zstd(), lines)
     tail += decoder.end()
     if (tail) fold.accept(tail)
   } catch (error) {
