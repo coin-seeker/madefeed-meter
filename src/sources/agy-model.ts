@@ -1,3 +1,10 @@
+import type { EffortLevel } from '../efforts'
+
+export type AgyModel = {
+  readonly model: string
+  readonly effort: EffortLevel | undefined
+}
+
 export function antigravityModels() {
   const ids: Readonly<Record<number, string>> = {
     246: 'gemini-2.5-pro',
@@ -97,16 +104,48 @@ export function antigravityModels() {
   const nameFromId = (id: number) =>
     ids[id] ??
     (id >= 1000 ? `model_placeholder_m${id - 1000}` : `antigravity-model-${id}`)
+  const extractEffort = (raw: string): EffortLevel | undefined => {
+    const name = raw.trim().toLowerCase()
+    const tag =
+      /\((none|minimal|low|medium|high|xhigh|extra[ -]high|max)\)/.exec(
+        name,
+      )?.[1] ??
+      /-(minimal|low|medium|high|xhigh|extra-high|extra-low)$/.exec(name)?.[1]
+    switch (tag) {
+      case 'extra high':
+      case 'extra-high':
+        return 'xhigh'
+      case 'none':
+      case 'minimal':
+      case 'low':
+      case 'medium':
+      case 'high':
+      case 'xhigh':
+      case 'max':
+        return tag
+      default:
+        return undefined
+    }
+  }
   const fromId = (
     id: number | undefined,
     names: ReadonlyMap<number, string>,
-  ) =>
-    id === undefined ? undefined : normalize(names.get(id) ?? nameFromId(id))
+  ): AgyModel | undefined => {
+    if (id === undefined) return undefined
+    const raw = names.get(id) ?? nameFromId(id)
+    const model = normalize(raw)
+    return model
+      ? { model, effort: extractEffort(model) ?? extractEffort(raw) }
+      : undefined
+  }
   const rowModel = (
     text: string | undefined,
     id: number | undefined,
     names: ReadonlyMap<number, string>,
-  ) => (text?.trim() ? text : fromId(id, names))
+  ): AgyModel | undefined =>
+    text?.trim()
+      ? { model: text, effort: extractEffort(text) }
+      : fromId(id, names)
   const rank = (model: string | undefined) =>
     !model || model === 'gemini-internal-model'
       ? 0
@@ -116,20 +155,26 @@ export function antigravityModels() {
   const resolve = (
     usageId: number | undefined,
     context: {
-      readonly model: string | undefined
+      readonly model: AgyModel | undefined
       readonly id: number | undefined
     },
     names: ReadonlyMap<number, string>,
-  ) => {
+  ): AgyModel => {
     const byId = fromId(usageId, names)
-    const ctx = normalize(context.model)
-    return (
-      (rank(byId) === 2 ? byId : undefined) ??
-      (usageId === context.id && rank(ctx) === 2 ? ctx : undefined) ??
-      byId ??
-      ctx ??
-      'gemini-internal-model'
-    )
+    if (byId && rank(byId.model) === 2) return byId
+    const model = normalize(context.model?.model)
+    if (byId && (usageId !== context.id || rank(model) !== 2)) return byId
+    return model
+      ? { model, effort: extractEffort(model) ?? context.model?.effort }
+      : { model: 'gemini-internal-model', effort: undefined }
   }
-  return { normalize, nameFromId, fromId, rowModel, rank, resolve }
+  return {
+    normalize,
+    nameFromId,
+    fromId,
+    rowModel,
+    rank,
+    resolve,
+    extractEffort,
+  }
 }

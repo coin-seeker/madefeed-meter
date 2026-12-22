@@ -10,6 +10,8 @@ import {
   unsupported,
 } from '../aggregate'
 import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
+import { effortLevel } from '../efforts'
+import type { EffortLevel } from '../efforts'
 import { kstDateOf } from '../kst'
 import { agentRoots } from './wrapper-roots'
 import { optionalRead, usageFiles } from './wrapper-files'
@@ -18,11 +20,13 @@ import { attribute, CLAUDE_ENTRYPOINTS } from './attribution'
 import { fastName, withBaseZeros } from './speed'
 import { inferProvider } from './vendor'
 
+type Snapshot = UsageRow & { readonly effort: EffortLevel | undefined }
+
 export async function readClaude(
   options: SourceOptions,
   registries = wrapperSessions(options),
 ): Promise<SourceResult> {
-  const messages = new Map<string, UsageRow>()
+  const messages = new Map<string, Snapshot>()
   try {
     const [roots, sessions] = await Promise.all([
       agentRoots(options, 'claude'),
@@ -43,7 +47,7 @@ export async function readClaude(
           ))
         )
           continue
-        const updates = optional ? new Map<string, UsageRow>() : messages
+        const updates = optional ? new Map<string, Snapshot>() : messages
         const complete = await optionalRead(optional, async () => {
           for await (const value of jsonLines(path)) {
             const event = record(value)
@@ -93,6 +97,10 @@ export async function readClaude(
                 model,
                 ...(fast ? { speedBase: base } : {}),
                 provider: inferProvider(model),
+                effort:
+                  event['effort'] === undefined
+                    ? prior?.effort
+                    : effortLevel(event['effort']),
                 tokens,
                 input: count(usage['input_tokens']),
                 output: count(usage['output_tokens']),
@@ -106,7 +114,12 @@ export async function readClaude(
           for (const [key, row] of updates) messages.set(key, row)
       }
     }
-    return { supported: true, rows: withBaseZeros([...messages.values()]) }
+    const rows = [...messages.values()].map(({ effort, ...row }) =>
+      effort && row.tokens > 0
+        ? { ...row, efforts: { [effort]: row.tokens } }
+        : row,
+    )
+    return { supported: true, rows: withBaseZeros(rows) }
   } catch (error) {
     return unsupported(
       error,

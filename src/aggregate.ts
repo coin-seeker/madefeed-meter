@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pipeline } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
+import { mergeEfforts, sanitizeEfforts } from './efforts'
+import type { EffortTokens } from './efforts'
 import type { Tool } from './tools'
 import type { Decompressor } from './zstd'
 export type { Tool } from './tools'
@@ -14,6 +16,7 @@ export type UsageRow = {
   readonly model: string
   readonly provider: string
   readonly tokens: number
+  readonly efforts?: EffortTokens
   readonly input?: number
   readonly output?: number
   readonly cacheRead?: number
@@ -106,6 +109,10 @@ export function aggregate(rows: readonly UsageRow[]): UsageRow[] {
       if (before !== undefined || value !== undefined)
         parts[name] = (before ?? 0) + (value ?? 0)
     }
+    const efforts = mergeEfforts(
+      previous?.efforts,
+      sanitizeEfforts(row.efforts, row.tokens),
+    )
     totals.set(key, {
       date: row.date,
       tool: row.tool,
@@ -113,6 +120,7 @@ export function aggregate(rows: readonly UsageRow[]): UsageRow[] {
       provider,
       tokens,
       ...parts,
+      ...(efforts ? { efforts } : {}),
     })
   }
   return [...totals.values()]
@@ -129,7 +137,16 @@ export function aggregate(rows: readonly UsageRow[]): UsageRow[] {
         )
           parts[name] = value
       }
-      return { date, tool, model, provider, tokens, ...parts }
+      const efforts = sanitizeEfforts(row.efforts, tokens)
+      return {
+        date,
+        tool,
+        model,
+        provider,
+        tokens,
+        ...parts,
+        ...(efforts ? { efforts } : {}),
+      }
     })
     .sort(
       (a, b) =>

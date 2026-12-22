@@ -56,6 +56,17 @@ it('counts a T3 Code turn when Antigravity wrote no database for the conversatio
   expect(result).toEqual({ supported: true, rows: [ledgerRow] })
 })
 
+it('keeps a ledger model suffix without inferring an effort', async () => {
+  // Given
+  const f = await setup()
+  const model = 'gemini-4-neon-xhigh'
+  t3Ledger(f.ledger, [thread], [{ ...turn, model }])
+  // When
+  const result = await readAgy(f.options)
+  // Then
+  expect(result.rows).toStrictEqual([{ ...ledgerRow, model }])
+})
+
 it('counts a T3 Code turn when the conversation database holds no usage', async () => {
   // Given
   const f = await setup()

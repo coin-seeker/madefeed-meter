@@ -13,6 +13,8 @@ import {
   unsupported,
 } from '../aggregate'
 import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
+import { effortLevel } from '../efforts'
+import type { EffortLevel } from '../efforts'
 import { kstDateOf } from '../kst'
 import { zstdDecompressor } from '../zstd'
 import type { Decompressor } from '../zstd'
@@ -128,6 +130,7 @@ export async function readCodex(
         let seenMeta = false
         let rawModel: unknown
         let model = 'unknown'
+        let effort: EffortLevel | undefined
         let tier = 'default'
         let provider = 'unknown'
         let previous = 0
@@ -164,6 +167,7 @@ export async function readCodex(
           if (event['type'] === 'turn_context') {
             rawModel = data['model']
             model = modelName(rawModel)
+            effort = effortLevel(data['effort'])
             continue
           }
           if (event['type'] !== 'event_msg') continue
@@ -223,6 +227,7 @@ export async function readCodex(
               ...(fast ? { speedBase: model } : {}),
               provider,
               tokens: delta,
+              ...(effort ? { efforts: { [effort]: delta } } : {}),
               ...(reported
                 ? { input, output, cacheRead, cacheWrite, reasoning }
                 : {}),

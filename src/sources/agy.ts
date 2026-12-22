@@ -9,6 +9,7 @@ import {
   unsupported,
 } from '../aggregate'
 import type { SourceOptions, SourceResult } from '../aggregate'
+import { mergeEfforts } from '../efforts'
 import { databaseWorker } from './agy-db'
 import type { DatabaseInput, DatabaseResult } from './agy-db'
 import { antigravityProto } from './agy-proto'
@@ -69,6 +70,7 @@ function merged(totals: readonly AttributedAgyTotal[]): AttributedAgyTotal[] {
     folded.set(baseKey, sum)
     const key = JSON.stringify([total[0], model, total[8]])
     const prior = daily.get(key)
+    const efforts = mergeEfforts(prior?.[9], total[9])
     daily.set(key, [
       total[0],
       model,
@@ -79,6 +81,7 @@ function merged(totals: readonly AttributedAgyTotal[]): AttributedAgyTotal[] {
       (prior?.[6] ?? 0) + total[6],
       (prior?.[7] ?? 0) + total[7],
       total[8],
+      ...(efforts ? ([efforts] as const) : ([] as const)),
     ])
   }
   return [...daily.values()]
@@ -158,6 +161,7 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
           cacheWrite,
           reasoning,
           t3Profile,
+          efforts,
         ]) => ({
           date,
           ...attribute('agy', { owner: t3Profile ? 't3code' : undefined }),
@@ -169,6 +173,7 @@ export async function readAgy(options: SourceOptions): Promise<SourceResult> {
           cacheRead,
           cacheWrite,
           reasoning,
+          ...(efforts ? { efforts } : {}),
         }),
       ),
     }

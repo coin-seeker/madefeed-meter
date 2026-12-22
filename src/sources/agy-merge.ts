@@ -1,9 +1,12 @@
+import type { EffortLevel, EffortTokens } from '../efforts'
+
 // Mutable event accumulator; identities and maxima are folded in place.
 export type AgyEvent = {
   ms: number
   timeRank: number
   model: string
   modelRank: number
+  effort: EffortLevel | undefined
   fallback: string | undefined
   keys: string[]
   input: number
@@ -24,7 +27,11 @@ export type AgyTotal = readonly [
   number,
   number,
 ]
-export type AttributedAgyTotal = readonly [...AgyTotal, t3Profile: boolean]
+export type AttributedAgyTotal = readonly [
+  ...AgyTotal,
+  t3Profile: boolean,
+  efforts?: EffortTokens,
+]
 export function antigravityMerge() {
   const fold = (target: AgyEvent, duplicate: AgyEvent) => {
     target.t3Profile &&= duplicate.t3Profile
@@ -40,6 +47,7 @@ export function antigravityMerge() {
     )
     if (duplicate.modelRank > target.modelRank) {
       target.model = duplicate.model
+      target.effort = duplicate.effort
       target.modelRank = duplicate.modelRank
       target.fallback = duplicate.fallback
     }
@@ -104,6 +112,10 @@ export function antigravityMerge() {
       const prior = daily.get(key)
       const tokens =
         event.input + event.cacheWrite + event.cacheRead + event.output
+      const level = event.modelRank === 2 ? event.effort : undefined
+      const efforts = level
+        ? { ...prior?.[9], [level]: (prior?.[9]?.[level] ?? 0) + tokens }
+        : prior?.[9]
       daily.set(key, [
         date,
         model,
@@ -114,6 +126,7 @@ export function antigravityMerge() {
         (prior?.[6] ?? 0) + event.cacheWrite,
         (prior?.[7] ?? 0) + event.reasoning,
         event.t3Profile,
+        ...(efforts ? ([efforts] as const) : ([] as const)),
       ])
     }
     return [...daily.values()]

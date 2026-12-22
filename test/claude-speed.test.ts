@@ -16,6 +16,7 @@ type Snapshot = {
   readonly input: number
   readonly output: number
   readonly speed?: 'standard' | 'fast'
+  readonly effort?: string
 }
 
 async function fixture(snapshots: readonly Snapshot[]) {
@@ -26,9 +27,10 @@ async function fixture(snapshots: readonly Snapshot[]) {
   await writeFile(
     join(project, 'session.jsonl'),
     snapshots
-      .map(({ id, input, output, speed }) =>
+      .map(({ id, input, output, speed, effort }) =>
         JSON.stringify({
           type: 'assistant',
+          effort,
           timestamp: '2026-11-15T03:00:00Z',
           requestId: `request-${id}`,
           message: {
@@ -42,6 +44,18 @@ async function fixture(snapshots: readonly Snapshot[]) {
   )
   return { home, sinceMs: 0, env: {} }
 }
+
+it('applies the earlier level to the winning total when a snapshot omits effort', async () => {
+  // Given
+  const options = await fixture([
+    { id: 'stream', input: 80, output: 20, effort: 'high' },
+    { id: 'stream', input: 80, output: 80 },
+  ])
+  // When
+  const result = await readClaude(options)
+  // Then
+  expect(result.rows).toMatchObject([{ tokens: 160, efforts: { high: 160 } }])
+})
 
 it('aggregates standard and fast usage into separate rows for the same model', async () => {
   // Given

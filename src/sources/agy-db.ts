@@ -1,5 +1,5 @@
 import type { antigravityProto } from './agy-proto'
-import type { antigravityModels } from './agy-model'
+import type { antigravityModels, AgyModel } from './agy-model'
 import type {
   antigravityMerge,
   AgyEvent,
@@ -109,7 +109,7 @@ export function databaseWorker(
             )
               names.set(data.mapId, data.mapName)
           }
-          let generationModel: string | undefined
+          let generationModel: AgyModel | undefined
           let fallback: string | undefined
           for (const { data } of generations) {
             generationModel =
@@ -117,7 +117,7 @@ export function databaseWorker(
               generationModel
             const resolved = [
               models.normalize(data.model),
-              models.fromId(data.modelId, names),
+              models.fromId(data.modelId, names)?.model,
               models.normalize(data.mapName),
             ].find((model) => models.rank(model) === 2)
             fallback = resolved ?? fallback
@@ -144,7 +144,7 @@ export function databaseWorker(
               [row.data.ms, 3],
             )
           }
-          const append = (row: Row, context: string | undefined) => {
+          const append = (row: Row, context: AgyModel | undefined) => {
             for (const [i, usage] of row.data.usages.entries()) {
               if (!usage.counts.some((count) => count > 0)) continue
               const fallbackKeys =
@@ -173,7 +173,7 @@ export function databaseWorker(
               const totalOutput = Math.max(total, output + thinking)
               const visible = Math.max(output, totalOutput - thinking)
               const reasoning = Math.max(thinking, totalOutput - visible)
-              const model = models.resolve(
+              const { model, effort } = models.resolve(
                 usage.modelId,
                 { model: context, id: row.data.modelId },
                 names,
@@ -185,6 +185,7 @@ export function databaseWorker(
                 timeRank: time[1],
                 model,
                 modelRank: models.rank(model),
+                effort,
                 fallback,
                 keys,
                 input: inputTokens,
@@ -202,7 +203,7 @@ export function databaseWorker(
               models.rowModel(row.data.model, row.data.modelId, names) ??
                 generationModel,
             )
-          let currentModel: string | undefined
+          let currentModel: AgyModel | undefined
           for (const row of generations) {
             const usage = row.data.primary ? row.data.usages[0] : undefined
             currentModel =

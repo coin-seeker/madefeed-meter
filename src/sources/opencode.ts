@@ -14,9 +14,10 @@ import {
   unsupported,
 } from '../aggregate'
 import type { SourceOptions, SourceResult, UsageRow } from '../aggregate'
+import { effortLevel, EFFORT_LEVELS } from '../efforts'
 import { kstDateOf } from '../kst'
 import { databaseWorker } from './opencode-db'
-import type { DatabaseInput, DatabaseResult } from './opencode-db'
+import type { DatabaseInput, DatabaseResult } from './opencode-db-types'
 import { orderRoots, wrapperBases, wrapperOpenCodeRoots } from './wrapper-roots'
 import type { Root } from './wrapper-roots'
 import { optionalRead, usageFiles } from './wrapper-files'
@@ -95,6 +96,7 @@ async function legacyRows(
         count(cache['write']),
     )
     if (sum === 0) continue
+    const effort = effortLevel(data['variant'])
     const id =
       typeof data['id'] === 'string' ? data['id'] : basename(path, '.json')
     rows.set(id, {
@@ -109,6 +111,7 @@ async function legacyRows(
       model: modelName(data['modelID']),
       provider: providerName(data['providerID']),
       tokens: sum,
+      ...(effort ? { efforts: { [effort]: sum } } : {}),
       ...(input + output + cacheRead + cacheWrite > 0
         ? { input, output, cacheRead, cacheWrite, reasoning }
         : {}),
@@ -177,6 +180,7 @@ export async function readOpenCode(
       ) {
         const result = await databaseRows({
           path: dbPath,
+          levels: EFFORT_LEVELS,
           sinceMs: options.sinceMs,
           legacyIds: [...legacy.keys()],
           excludedIds: [...seen],
@@ -199,12 +203,14 @@ export async function readOpenCode(
               reasoning,
               reported,
               tool,
+              efforts,
             ]) => ({
               date,
               ...attribute('opencode', { owner: tool }),
               model: modelName(model),
               provider: providerName(provider),
               tokens,
+              ...(efforts ? { efforts } : {}),
               ...(reported
                 ? { input, output, cacheRead, cacheWrite, reasoning }
                 : {}),

@@ -1,32 +1,4 @@
-import type { WrapperTool } from '../tools'
-
-export type DatabaseInput = {
-  readonly path: string
-  readonly sinceMs: number
-  readonly legacyIds: readonly string[]
-  readonly excludedIds: readonly string[]
-  readonly sessions: readonly (readonly [string, WrapperTool])[]
-  readonly owner: WrapperTool | null
-}
-type Total = [
-  string,
-  string,
-  string | null,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  boolean,
-  WrapperTool | undefined,
-]
-export type DatabaseResult =
-  | {
-      readonly totals: readonly Readonly<Total>[]
-      readonly knownIds: readonly string[]
-    }
-  | { readonly error: true }
+import type { DatabaseInput, DatabaseResult, Total } from './opencode-db-types'
 
 // Stringified into an eval worker: every runtime dependency must live inside.
 export function databaseWorker(input: DatabaseInput): DatabaseResult {
@@ -63,7 +35,9 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
       const projection = (
         model: string,
         provider: string,
+        variant = "json_extract(m.data,'$.variant')",
       ) => `coalesce(json_extract(m.data,'$.time.created'),m.time_created) AS ms,
+        ${variant} AS variant,
         ${provider} AS provider,
         ${model} AS model, json_type(m.data,'$.tokens') AS token_type,
         ${numeric('$.tokens.total')} AS total,
@@ -104,6 +78,14 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
           undefined
         const key = JSON.stringify([date, model, provider, tool])
         const previous = totals.get(key)
+        const raw = row['variant']
+        const variant =
+          typeof raw === 'string' ? raw.trim().toLowerCase() : undefined
+        const level =
+          variant === 'extra-high'
+            ? 'xhigh'
+            : input.levels.find((key) => key === variant)
+        const efforts = previous?.[11]
         totals.set(key, [
           date,
           model,
@@ -118,6 +100,9 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
           (previous?.[8] ?? 0) + number(row['reasoning']),
           (previous?.[9] ?? false) || parts > 0,
           tool,
+          level
+            ? { ...efforts, [level]: (efforts?.[level] ?? 0) + tokens }
+            : efforts,
         ])
         if (typeof id === 'string') ids.add(id)
       }
@@ -206,7 +191,7 @@ export function databaseWorker(input: DatabaseInput): DatabaseResult {
         const model =
           "coalesce(json_extract(m.data,'$.model.id'),json_extract(m.data,'$.model.modelID'),json_extract(m.data,'$.modelID'))"
         const statement = db.prepare(
-          `SELECT m.id,m.session_id,m.type,m.seq,m.time_created, json_extract(m.data,'$.status') AS status, ${projection(model, "coalesce(json_extract(m.data,'$.model.providerID'),json_extract(m.data,'$.providerID'))")} FROM session_message m WHERE m.time_created >= ?`,
+          `SELECT m.id,m.session_id,m.type,m.seq,m.time_created, json_extract(m.data,'$.status') AS status, ${projection(model, "coalesce(json_extract(m.data,'$.model.providerID'),json_extract(m.data,'$.providerID'))", "coalesce(json_extract(m.data,'$.model.variant'),json_extract(m.data,'$.variant'))")} FROM session_message m WHERE m.time_created >= ?`,
         )
         for (const row of statement.iterate(since)) {
           if (
