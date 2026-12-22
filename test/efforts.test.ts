@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { aggregate, payload } from '../src/aggregate'
 import { runCli } from '../src/cli'
 import { effortLevel } from '../src/efforts'

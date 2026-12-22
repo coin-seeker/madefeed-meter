@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { uploadUsage } from '../src/api'
 import { MAX_ROW_TOKENS, payload } from '../src/aggregate'
 import { VERSION } from '../src/cli-options'
