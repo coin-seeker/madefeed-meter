@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { readRoo } from '../src/sources/roo'
 import { readVibe } from '../src/sources/vibe'
 import { fixture, ms } from './t8-fixture'

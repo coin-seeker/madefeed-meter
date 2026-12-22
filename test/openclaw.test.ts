@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
@@ -22,7 +22,7 @@ const path = () => join(home, '.openclaw/agents/a/sessions/s.jsonl')
 const read = (sinceMs = 0) => readOpenClaw({ home, sinceMs, env: {} })
 const expected = {
   date: '2026-11-16',
-  tool: 'openclaw',
+  tool: 'openclaw' as const,
   model: 'gpt-5.2',
   provider: 'openai-codex',
   input: 1660,

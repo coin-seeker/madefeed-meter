@@ -1,5 +1,5 @@
 // SIZE_OK: ccusage adapter parity cases exercise real SQLite and protobuf through readAgy.
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { readAgy } from '../src/sources/agy'
 import {

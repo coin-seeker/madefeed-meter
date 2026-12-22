@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process'
+import { nodeExecutable } from './node-executable'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { build } from 'esbuild'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { environmentKeys } from '../src/schedule-builders'
 import { allToolsFixture, expectedTokens } from './t16-fixtures'
 
@@ -36,7 +37,7 @@ it('prints all 12 new tools through the bundled CLI with an isolated fixture HOM
       [
         ...unset,
         `HOME=${f.home}`,
-        process.execPath,
+        nodeExecutable,
         bundle,
         '--dry-run',
         '--json',

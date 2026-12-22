@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +17,7 @@ const path = (session = 's') =>
 const read = (sinceMs = 0) => readCopilot({ home, sinceMs, env: {} })
 const base = {
   date: '2026-11-16',
-  tool: 'copilot',
+  tool: 'copilot' as const,
   model: 'gpt-5',
   provider: 'github-copilot',
 }

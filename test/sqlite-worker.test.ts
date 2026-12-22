@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { runSqliteWorker } from '../src/sources/sqlite-worker'
 
 it('runs a self-contained function with builtin dependencies and cloned input', async () => {

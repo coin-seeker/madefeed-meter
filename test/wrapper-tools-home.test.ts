@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process'
+import { nodeExecutable } from './node-executable'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { build } from 'esbuild'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import type { UsageRow } from '../src/aggregate'
 import { environmentKeys } from '../src/schedule-builders'
 import { WRAPPER_TOOLS } from '../src/tools'
@@ -35,7 +36,7 @@ it('attributes all seven launchers once in the bundled dry-run', async () => {
     }
     // When
     const { stdout } = await promisify(execFile)(
-      process.execPath,
+      nodeExecutable,
       [bundle, '--dry-run', '--json', '--days', '35'],
       { env },
     )

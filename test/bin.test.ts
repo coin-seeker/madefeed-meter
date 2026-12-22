@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { build } from 'esbuild'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it } from 'bun:test'
+import { nodeExecutable } from './node-executable'
 
 // npm installs the bin as a symlink (node_modules/.bin/madefeed -> dist/cli.mjs).
 // The bundle must still run when it is started through that link.
@@ -37,7 +38,7 @@ afterAll(async () => {
 it('prints the version when started through the bin symlink', async () => {
   // Given / When
   const { stdout } = await run(
-    process.execPath,
+    nodeExecutable,
     [join(dir, 'madefeed'), '--version'],
     { env: {} },
   )
@@ -48,7 +49,7 @@ it('prints the version when started through the bin symlink', async () => {
 it('prints the version when started by its real path', async () => {
   // Given / When
   const { stdout } = await run(
-    process.execPath,
+    nodeExecutable,
     [join(dir, 'pkg', 'cli.mjs'), '--version'],
     { env: {} },
   )

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -46,7 +46,7 @@ async function put(
 function row(tokens = 70) {
   return {
     date: '2026-11-16',
-    tool: 'codex',
+    tool: 'codex' as const,
     model: 'gpt-test',
     provider: 'unknown',
     tokens,

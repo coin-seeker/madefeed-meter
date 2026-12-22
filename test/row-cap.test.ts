@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { MAX_ROW_TOKENS } from '../src/aggregate'
 import type { UsageRow } from '../src/aggregate'
 import { capped } from '../src/sources/row-cap'

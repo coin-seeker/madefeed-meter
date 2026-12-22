@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +11,7 @@ const ms = Date.parse('2026-11-16T00:00:00Z')
 const usage = { inputTokens: 10, outputTokens: 5 }
 const row = {
   date: '2026-11-16',
-  tool: 'grok',
+  tool: 'grok' as const,
   model: 'unknown',
   provider: 'unknown',
   tokens: 15,

@@ -1,6 +1,6 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { runCli } from '../src/cli'
 import { readConfig, saveConfig } from '../src/config'
 import { agentPath } from '../src/agent'
@@ -164,29 +164,30 @@ it('does not hide an upload error when scheduling also fails', async () => {
     }),
   ).rejects.toThrow('HTTP 401')
 })
-it.each([['auto'], ['auto', 'status'], ['status']])(
-  'reports JSON automatic state without refreshing for %j',
-  async (...args) => {
-    // Given
-    const { runtime, home, calls, output } = await cliFixture()
-    await saveConfig(home, { ...config, auto: 'on' })
-    // When
-    await runCli([...args, '--json'], {
-      ...runtime,
-      exec: async (file, parameters, options) => {
-        await runtime.exec(file, parameters, options)
-        throw new Error('not loaded')
-      },
-    })
-    // Then
-    const result = JSON.parse(output.join(''))
-    expect(args[0] === 'status' ? result.auto : result).toEqual({
-      enabled: false,
-      kind: 'none',
-    })
-    expect(calls.every((call) => call.args[0] === 'print')).toBe(true)
-    await expect(stat(agentPath(home))).rejects.toMatchObject({
-      code: 'ENOENT',
-    })
-  },
-)
+it.each(
+  [['auto'], ['auto', 'status'], ['status']].map(
+    (args) => [args[0], args] as const,
+  ),
+)('reports JSON automatic state without refreshing for %j', async (_, args) => {
+  // Given
+  const { runtime, home, calls, output } = await cliFixture()
+  await saveConfig(home, { ...config, auto: 'on' })
+  // When
+  await runCli([...args, '--json'], {
+    ...runtime,
+    exec: async (file, parameters, options) => {
+      await runtime.exec(file, parameters, options)
+      throw new Error('not loaded')
+    },
+  })
+  // Then
+  const result = JSON.parse(output.join(''))
+  expect(args[0] === 'status' ? result.auto : result).toEqual({
+    enabled: false,
+    kind: 'none',
+  })
+  expect(calls.every((call) => call.args[0] === 'print')).toBe(true)
+  await expect(stat(agentPath(home))).rejects.toMatchObject({
+    code: 'ENOENT',
+  })
+})

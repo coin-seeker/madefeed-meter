@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { aggregate } from '../src/aggregate'
@@ -64,7 +64,7 @@ it('carries recorded providers and parts through message, v2 and legacy readers'
   expect(aggregate(result.rows)).toEqual([
     ...['anthropic', 'openai', 'openrouter'].map((provider) => ({
       date: '2026-11-15',
-      tool: 'opencode',
+      tool: 'opencode' as const,
       model: 'model',
       provider,
       tokens: 24,

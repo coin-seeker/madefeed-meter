@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { chmod } from 'node:fs/promises'
 import { readCline } from '../src/sources/cline'
 import { readKimi } from '../src/sources/kimi'

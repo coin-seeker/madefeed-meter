@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_ROW_TOKENS } from '../src/aggregate'
@@ -34,8 +34,8 @@ const turn = {
 }
 const ledgerRow = {
   date: '2026-11-15',
-  tool: 't3code',
-  base: 'agy',
+  tool: 't3code' as const,
+  base: 'agy' as const,
   model: 'gemini-4-neon',
   provider: 'google',
   tokens: 1500,

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach } from 'vitest'
+import { afterEach } from 'bun:test'
 
 const homes: string[] = []
 afterEach(() => {

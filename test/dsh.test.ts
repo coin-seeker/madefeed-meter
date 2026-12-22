@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,7 +19,7 @@ const path = (name = 'session.jsonl') =>
 const read = (sinceMs = 0) => readDsh({ home, sinceMs, env: {} })
 const expected = {
   date: '2026-11-16',
-  tool: 'dsh',
+  tool: 'dsh' as const,
   model: 'deepseek-v4-pro',
   provider: 'deepseek-official',
   input: 1200,

@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process'
+import { nodeExecutable } from './node-executable'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { build } from 'esbuild'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it } from 'bun:test'
 import { environmentKeys } from '../src/schedule-builders'
 import { wrappersFixture } from './wrappers-fixtures'
 
@@ -59,7 +60,7 @@ async function dryRun(home: string, extra: readonly string[] = []) {
       ...unset,
       `HOME=${home}`,
       ...extra,
-      process.execPath,
+      nodeExecutable,
       bundle,
       '--dry-run',
       '--json',

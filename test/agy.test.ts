@@ -1,5 +1,5 @@
 // SIZE_OK: existing source contract regressions share real SQLite fixtures.
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,7 +32,7 @@ const row = (
   reasoning = 30,
 ) => ({
   date: '2026-11-15',
-  tool: 'agy',
+  tool: 'agy' as const,
   model,
   provider: model.startsWith('gemini-') ? 'google' : 'unknown',
   tokens,

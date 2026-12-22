@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { readAside } from '../src/sources/aside'
 import { readDevin } from '../src/sources/devin'
 import { database, homeFixture } from './t9-sqlite-fixtures'

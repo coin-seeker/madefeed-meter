@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { readKimi } from '../src/sources/kimi'
 import { fixture, ms } from './t8-fixture'
 

@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach } from 'vitest'
+import { afterEach } from 'bun:test'
 import type { Exec, ScheduleContext } from '../src/schedule'
 
 export type Call = {

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { readAgy } from '../src/sources/agy'
 import { chatGeneration, database, fixture, seconds } from './agy-fixtures'

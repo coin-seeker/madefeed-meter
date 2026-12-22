@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { readGoose } from '../src/sources/goose'
 import { database, gooseSchema, homeFixture } from './t9-sqlite-fixtures'
 

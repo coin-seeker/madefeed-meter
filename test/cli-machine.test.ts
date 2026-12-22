@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { runCli } from '../src/cli'
 import { BACKFILL_REVISION } from '../src/backfill'
 import { MeterError } from '../src/aggregate'

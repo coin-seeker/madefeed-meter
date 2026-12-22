@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import zlib from 'node:zlib'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { runCli } from '../src/cli'
 import { BACKFILL_REVISION } from '../src/backfill'
 import { readConfig, saveConfig } from '../src/config'

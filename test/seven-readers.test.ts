@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { readGjc } from '../src/sources/gjc'
 import { readJunie } from '../src/sources/junie'
 import { readKimchi } from '../src/sources/kimchi'

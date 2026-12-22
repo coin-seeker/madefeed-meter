@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -253,9 +253,9 @@ it('rejects auto on without a token with a controlled connection instruction', a
   await expect(result).rejects.toBeInstanceOf(MeterError)
   await expect(result).rejects.toThrow(RUN)
 })
-it.each([['logout'], ['auto', 'off']])(
+it.each([['logout'], ['auto', 'off']].map((args) => [args[0], args] as const))(
   'keeps scheduler defaults inert for %j',
-  async (...args) => {
+  async (_, args) => {
     // Given
     const { home, context, calls } = await fixture()
     await saveConfig(home, config)

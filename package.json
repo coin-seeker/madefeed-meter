@@ -29,12 +29,12 @@
   "scripts": {
     "build": "esbuild src/bin.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/cli.mjs --banner:js=\"#!/usr/bin/env node\"",
     "typecheck": "tsrs --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "NODE_ENV=test bun test --isolate"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "bun-types": "1.5.0",
     "esbuild": "0.28.2",
-    "tsrs": "0.24.0-ts7.1.0-beta",
-    "vitest": "5.1.2"
+    "tsrs": "0.24.0-ts7.1.0-beta"
   }
 }

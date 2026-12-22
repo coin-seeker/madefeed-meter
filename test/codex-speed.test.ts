@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,7 +50,7 @@ async function readRows(events: readonly RolloutEvent[], extension = '.jsonl') {
 
 const row = (model: string, tokens: number) => ({
   date: '2026-11-16',
-  tool: 'codex',
+  tool: 'codex' as const,
   provider: 'openai',
   model,
   tokens,

@@ -1,6 +1,6 @@
 import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { agentPath, installAgent, removeAgent, trimLog } from '../src/agent'
 import { fixture } from './schedule-fixtures'
 

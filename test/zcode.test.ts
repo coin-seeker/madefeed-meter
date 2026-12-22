@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { readZcode } from '../src/sources/zcode'
 import { database, homeFixture, zcodeSchema } from './t9-sqlite-fixtures'
 

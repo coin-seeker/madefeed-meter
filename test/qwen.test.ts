@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { readQwen } from '../src/sources/qwen'
 import { fixture, ms } from './t8-fixture'
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { machineId } from '../src/machine-id'
 import { MeterError } from '../src/aggregate'
 import { machineIdUnavailable } from '../src/copy'

@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import {
   buildCron,
   buildService,

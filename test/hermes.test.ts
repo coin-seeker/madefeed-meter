@@ -1,5 +1,5 @@
 // SIZE_OK: H1–H21 source contracts share real SQLite fixtures and are kept together for the approved T2 acceptance command.
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import {
   mkdir,
   mkdtemp,
@@ -33,7 +33,7 @@ async function fixture() {
 }
 const expected = (date = '2026-11-02') => ({
   date,
-  tool: 'hermes',
+  tool: 'hermes' as const,
   model: 'gpt-6',
   provider: 'openai',
   tokens: 1160,

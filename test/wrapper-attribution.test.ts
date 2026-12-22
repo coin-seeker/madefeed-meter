@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { aggregate } from '../src/aggregate'
 import { runCli } from '../src/cli'
 import { saveConfig } from '../src/config'
@@ -108,7 +108,8 @@ it.each(['opencode', 'agy'] as const)(
       expect(
         rows
           .filter(({ tool, model }) => tool === 'codex' && model === 'gpt-test')
-          .map(({ tokens }) => tokens),
+          .map(({ tokens }) => tokens)
+          .toSorted((a, b) => a - b),
       ).toEqual(failed === 'opencode' ? [] : [60, 70])
       expect(rows).toContainEqual(
         expect.objectContaining({

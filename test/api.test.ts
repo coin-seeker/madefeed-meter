@@ -1,5 +1,5 @@
 // SIZE_OK: HTTP upload and device-flow scenarios share the loopback server fixture.
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it } from 'bun:test'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { requestDevice, pollToken, uploadUsage } from '../src/api'

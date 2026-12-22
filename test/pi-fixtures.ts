@@ -1,4 +1,4 @@
-import { afterEach } from 'vitest'
+import { afterEach } from 'bun:test'
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'bun:test'
 import { inferProvider, ORG_PROVIDERS } from '../src/sources/vendor'
 
 it.each([
