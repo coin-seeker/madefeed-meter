@@ -48,6 +48,8 @@ npx @the-seeker/madefeed@latest
 
 0.14.0은 도구 9종과 Grok Build v2 기록을 추가로 읽어요. `npx @the-seeker/madefeed@latest`를 한 번 실행하면 자동 전송 복사본도 갱신해요. 이미 revision 6을 마친 기기는 지난 30일을 다시 합산하지 않고 일반 조회 기간(기본 14일, `--days`로 최대 35일)만 읽어요.
 
+0.15.0부터 Codex, Claude Code, OpenCode, Antigravity 기록에 남은 추론 강도(effort)별 토큰 수도 올려요. 단계는 `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`이고, 강도가 없거나 이 목록에 없는 호출은 합계에만 들어가요. Claude Code는 2.1.212부터 강도를 기록해요. 모델 이름과 토큰 합계를 세는 방식은 그대로예요. 재합산 revision도 6 그대로라 이미 재합산을 마친 기기는 일반 조회 기간(기본 14일, `--days`로 최대 35일)만 다시 올려요. `npx @the-seeker/madefeed@latest`를 한 번 실행하면 자동 전송 복사본도 갱신해요.
+
 0.10.0은 Amp, Droid, Codebuff, Cline, Kimi CLI, Qwen Code, Goose, Kilo Code, ZCode, OpenClaw, Copilot CLI, DeepSeek Harness를 추가해요. 기록된 제공사가 없으면 모델 이름으로 GLM·DeepSeek·Qwen·Kimi·Muse 등의 제공사를 추정해요. 기존 기기도 지난 30일을 한 번 다시 합산해요(revision 5). 새 도구 중 하나라도 읽지 못하면 revision 4까지만 완료해 나중에 다시 시도할 수 있어요. `npx @the-seeker/madefeed@latest`를 한 번 실행해 재합산하고 자동 전송 복사본도 갱신해 주세요.
 
 ## 자동 전송
@@ -74,12 +76,12 @@ npx @the-seeker/madefeed@latest
 
 ## 보내는 것과 보내지 않는 것
 
-- 보내는 것: 기기 이름, CLI 버전, 컴퓨터 식별값의 SHA-256 해시, 날짜, 도구 이름, 모델 이름, 모델 제공사(예: anthropic, openai) 이름, 토큰 수와 입력·출력·캐시 읽기·캐시 쓰기·추론 구성. 제공사는 기록된 값을 쓰거나 도구와 모델 이름으로 추정하며, 알 수 없으면 `unknown`이에요. 구성은 기록에서 알 수 있는 값만 보내요.
+- 보내는 것: 기기 이름, CLI 버전, 컴퓨터 식별값의 SHA-256 해시, 날짜, 도구 이름, 모델 이름, 모델 제공사(예: anthropic, openai) 이름, 토큰 수와 입력·출력·캐시 읽기·캐시 쓰기·추론 구성, 추론 강도(effort)별 토큰 수. 제공사는 기록된 값을 쓰거나 도구와 모델 이름으로 추정하며, 알 수 없으면 `unknown`이에요. 구성과 추론 강도는 기록에서 알 수 있는 값만 보내요.
 - 보내지 않는 것: 프롬프트, 대화 내용, 코드, 파일 이름과 경로
 
 컴퓨터 식별값은 macOS의 IOPlatformUUID, Linux의 machine-id, Windows의 MachineGuid를 읽고 `madefeed-meter:v1:` 접두어를 붙여 해시해요. 원본 식별값은 출력·전송·저장하지 않아요. 식별값을 읽지 못하면 새 연결은 중단하지만, 이미 연결된 기기는 해시 없이 사용량을 올릴 수 있어요.
 
-`--dry-run`은 컴퓨터 식별값을 읽거나 네트워크에 접속하지 않고, 기기 이름과 사용량을 보여줘요. 표에 모델 제공사 열이 나오고 JSON에서 토큰 구성을 확인할 수 있어요. 실제 연결·전송 때에는 컴퓨터 식별값 해시가 추가돼요.
+`--dry-run`은 컴퓨터 식별값을 읽거나 네트워크에 접속하지 않고, 기기 이름과 사용량을 보여줘요. 표에 모델 제공사 열이 나오고 JSON에서 토큰 구성과 추론 강도별 토큰 수(`efforts`)를 확인할 수 있어요. 실제 연결·전송 때에는 컴퓨터 식별값 해시가 추가돼요.
 
 ## 읽는 곳
 
